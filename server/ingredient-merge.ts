@@ -26,7 +26,9 @@ const version = (row: Record<string, unknown>) =>
   createHash("sha256").update(JSON.stringify(Object.entries(row).sort(([a], [b]) => a.localeCompare(b)))).digest("hex");
 
 export function registerIngredientMergeRoutes(app: Express) {
-  app.get("/api/admin/ingredient-merge-preview", requireAuth, requireAdmin, async (_req, res) => {
+  // New URLs prevent a cached "identical copies only" UI from authorizing
+  // the broader name-based operation without its new warning.
+  app.get("/api/admin/ingredient-merge-name-preview", requireAuth, requireAdmin, async (_req, res) => {
     try {
       res.json(await bulkPreview(pool));
     } catch {
@@ -34,8 +36,8 @@ export function registerIngredientMergeRoutes(app: Express) {
     }
   });
 
-  app.post("/api/admin/ingredient-merge-identical", requireAuth, requireAdmin, async (req, res) => {
-    const input = z.object({ version: z.string().length(64), confirmed: z.literal(true) }).safeParse(req.body);
+  app.post("/api/admin/ingredient-merge-by-name", requireAuth, requireAdmin, async (req, res) => {
+    const input = z.object({ version: z.string().length(64), confirmed: z.literal(true), rule: z.literal("newest") }).safeParse(req.body);
     if (!input.success) return res.status(400).json({ message: "Potwierdź scalenie / Confirm merge" });
     let client;
     try {
@@ -62,7 +64,7 @@ export function registerIngredientMergeRoutes(app: Express) {
       res.json({ removedCount: plan.removedCount, recipeLinks, inventoryLinks });
     } catch (error) {
       if (client) await client.query("ROLLBACK");
-      console.error("[ingredient-merge-identical] rolled back", (error as { code?: string }).code);
+      console.error("[ingredient-merge-by-name] rolled back", (error as { code?: string }).code);
       res.status(409).json({ message: "Nie scalono. Dane pozostały bez zmian. Odśwież podsumowanie / Merge failed. No changes saved. Refresh preview" });
     } finally {
       client?.release();

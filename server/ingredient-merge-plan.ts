@@ -14,26 +14,30 @@ function stable(value: unknown): unknown {
 export const ingredientVersion = (value: unknown) =>
   createHash("sha256").update(JSON.stringify(stable(value))).digest("hex");
 
-// Ignore only identity/audit fields. Unknown future business fields must match too.
-export function identicalIngredientKey(row: IngredientRow) {
-  const data = Object.fromEntries(Object.entries(row).filter(([key]) => !["id", "user_id", "created_at", "version"].includes(key)));
-  data.name = row.name.trim().toLowerCase();
-  if (Array.isArray(data.allergens)) data.allergens = [...data.allergens].sort();
-  return ingredientVersion(data);
-}
-
 export function buildIngredientMergePlan(rows: IngredientRow[]) {
   const buckets = new Map<string, IngredientRow[]>();
   for (const row of rows) {
-    const key = identicalIngredientKey(row);
+    // Never reassign across units without an explicit quantity conversion.
+    const key = JSON.stringify([row.name.trim().toLowerCase(), row.unit]);
     const bucket = buckets.get(key) ?? [];
     bucket.push(row);
     buckets.set(key, bucket);
   }
   const groups = Array.from(buckets.values()).filter(group => group.length > 1).map(group => {
-    group.sort((a, b) => String(a.created_at instanceof Date ? a.created_at.toISOString() : a.created_at ?? "").localeCompare(
-      String(b.created_at instanceof Date ? b.created_at.toISOString() : b.created_at ?? "")) || a.id.localeCompare(b.id));
-    return { name: group[0].name, targetId: group[0].id, sourceIds: group.slice(1).map(row => row.id) };
+    const timestamp = (row: IngredientRow) => {
+      const time = row.created_at instanceof Date ? row.created_at.getTime()
+        : row.created_at == null ? NaN : new Date(String(row.created_at)).getTime();
+      return Number.isFinite(time) ? time : -Infinity;
+    };
+    group.sort((a, b) => {
+      const first = timestamp(a), second = timestamp(b);
+      return (first === second ? 0 : first > second ? -1 : 1) || b.id.localeCompare(a.id);
+    });
+    return {
+      name: group[0].name, unit: String(group[0].unit), targetId: group[0].id,
+      sourceIds: group.slice(1).map(row => row.id),
+      kept: group[0], discarded: group.slice(1),
+    };
   }).sort((a, b) => a.targetId.localeCompare(b.targetId));
   const involved = new Set(groups.flatMap(group => [group.targetId, ...group.sourceIds]));
   const removed = new Set(groups.flatMap(group => group.sourceIds));
@@ -47,6 +51,6 @@ export function buildIngredientMergePlan(rows: IngredientRow[]) {
     groups,
     removedCount: removed.size,
     manualIds: remaining.filter(row => (counts.get(row.name.trim().toLowerCase()) ?? 0) > 1).map(row => row.id),
-    version: ingredientVersion(rows.filter(row => involved.has(row.id)).sort((a, b) => a.id.localeCompare(b.id))),
+    version: ingredientVersion({ rule: "same-name-unit-newest-v1", rows: rows.filter(row => involved.has(row.id)).sort((a, b) => a.id.localeCompare(b.id)) }),
   };
 }

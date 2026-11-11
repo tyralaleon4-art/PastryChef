@@ -3,14 +3,14 @@ name: Shared ingredient deduplication
 description: Product rules for merging migration-created ingredient copies without losing recipes.
 ---
 
-Merge duplicate catalog entries by reassigning recipe and inventory references before removing the duplicate, within one transaction. Preserve recipe-row IDs, quantities and units. Same names alone do not justify automatic merging; differing prices, nutrition and stock require explicit selection of the record to keep.
+Merge duplicate catalog entries by reassigning recipe and inventory references before removing the duplicate, within one transaction. Preserve recipe-row IDs, quantities and units.
 
 **Why:** after restoring the shared catalog, the user reported duplicate ingredients on Render and required removal without losing recipes. Summing migration-cloned stock can double inventory.
 
-**How to apply:** keep the administrator-selected record's metadata and stock without adding the duplicate's stock. Explain discarded differences before confirmation. Never treat the development database as evidence of Render's current data.
+**How to apply:** keep the selected record's metadata and stock without adding the duplicate's stock. Explain discarded differences before confirmation. Never treat the development database as evidence of Render's current data.
 
-Identical copies may be selected automatically for a single administrator-confirmed bulk merge; differing business data must remain a manual choice. Ignore identity/creator/creation time when comparing copies, but require matching business fields, including stock and units.
+The user explicitly changed bulk merging to **same name, keep the newest entry**, including when prices, allergens, stock or other metadata differ. This supersedes the earlier identical-business-data-only rule. Matching units are still required; do not silently merge different units without converting recipe quantities.
 
-**Why:** the user requested a fast way to handle roughly 126 ingredients without choosing every identical pair individually.
+**Why:** the user reported the identical-only operation did not handle their duplicates and chose “Zachowaj najnowszy wpis” after being warned about discarding older metadata.
 
-**How to apply:** show the batch summary before confirmation, preserve recipe references and quantities, and refuse a stale batch instead of silently merging a changed selection.
+**How to apply:** use creation time for newest, show kept/discarded differences and require batch confirmation, preserve recipe references and quantities, and refuse a stale batch instead of silently merging a changed selection.
