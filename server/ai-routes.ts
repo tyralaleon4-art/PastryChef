@@ -1,6 +1,8 @@
 import type { Express, Request, Response } from "express";
 import OpenAI from "openai";
 import { storage } from "./storage";
+import { requireAuth } from "./auth";
+import { aiRateLimiter } from "./rate-limit";
 import type { RecipeWithDetails, ProductionPlanWithDetails, RecipeIngredient, Ingredient } from "@shared/schema";
 
 // Support both Replit AI integrations and standard OpenAI API key
@@ -11,9 +13,8 @@ const openai = new OpenAI({
 
 export function registerAIRoutes(app: Express): void {
   // AI ingredient info - auto-fill with price, allergens, etc.
-  app.post("/api/ai/ingredient-info", async (req: Request, res: Response) => {
+  app.post("/api/ai/ingredient-info", requireAuth, aiRateLimiter, async (req: Request, res: Response) => {
     try {
-      if (!req.session.userId) return res.status(401).json({ error: "Not authenticated" });
       const { name } = req.body;
       
       if (!name || typeof name !== 'string') {
@@ -68,10 +69,9 @@ Zwróć JSON:
   });
 
   // AI bulk fill nutrition for all ingredients missing values
-  app.post("/api/ai/fill-nutrition", async (req: Request, res: Response) => {
+  app.post("/api/ai/fill-nutrition", requireAuth, aiRateLimiter, async (req: Request, res: Response) => {
     try {
-      if (!req.session.userId) return res.status(401).json({ error: "Not authenticated" });
-      const userId = req.session.userId;
+      const userId = req.session.userId!;
       const allIngredients = await storage.getIngredients(userId);
       const missing = allIngredients.filter(
         i => !i.caloriesPer100g && !i.proteinPer100g && !i.fatPer100g && !i.carbsPer100g
@@ -141,7 +141,7 @@ Zwróć dokładnie ten JSON (liczby całkowite lub z jednym miejscem po przecink
   });
 
   // AI recipe-aware chat - learns from user's recipes
-  app.post("/api/ai/recipe-chat", async (req: Request, res: Response) => {
+  app.post("/api/ai/recipe-chat", requireAuth, aiRateLimiter, async (req: Request, res: Response) => {
     try {
       const { message, conversationHistory = [] } = req.body;
       
@@ -150,9 +150,9 @@ Zwróć dokładnie ten JSON (liczby całkowite lub z jednym miejscem po przecink
       }
 
       // Get all recipes with their ingredients for context
-      if (!req.session.userId) return res.status(401).json({ error: "Not authenticated" });
-      const recipes: RecipeWithDetails[] = await storage.getRecipes(req.session.userId);
-      const ingredients = await storage.getIngredients(req.session.userId);
+      const userId = req.session.userId!;
+      const recipes: RecipeWithDetails[] = await storage.getRecipes(userId);
+      const ingredients = await storage.getIngredients(userId);
       
       // Build compact context from recipes (minimize tokens)
       const recipeContext = recipes.map((r: RecipeWithDetails) => {
@@ -220,11 +220,10 @@ Odpowiadaj po polsku, konkretnie. Przy nowych przepisach podaj dokładne ilości
   });
 
   // Generate production plan export data
-  app.get("/api/production-plans/:id/export", async (req: Request, res: Response) => {
+  app.get("/api/production-plans/:id/export", requireAuth, async (req: Request, res: Response) => {
     try {
       const { id } = req.params;
-      if (!req.session.userId) return res.status(401).json({ error: "Not authenticated" });
-      const plan: ProductionPlanWithDetails | undefined = await storage.getProductionPlan(id, req.session.userId);
+      const plan: ProductionPlanWithDetails | undefined = await storage.getProductionPlan(id, req.session.userId!);
       
       if (!plan) {
         return res.status(404).json({ error: "Production plan not found" });
@@ -324,79 +323,6 @@ Odpowiadaj po polsku, konkretnie. Przy nowych przepisach podaj dokładne ilości
     } catch (error) {
       console.error("Error exporting production plan:", error);
       res.status(500).json({ error: "Failed to export production plan" });
-    }
-  });
-
-  // Calculate nutritional values for a recipe
-  app.get("/api/recipes/:id/nutrition", async (req: Request, res: Response) => {
-    try {
-      const { id } = req.params;
-      if (!req.session.userId) return res.status(401).json({ error: "Not authenticated" });
-      const recipes: RecipeWithDetails[] = await storage.getRecipes(req.session.userId);
-      const recipe = recipes.find(r => r.id === id);
-      
-      if (!recipe) {
-        return res.status(404).json({ error: "Recipe not found" });
-      }
-
-      const ingredients = await storage.getIngredients(req.session.userId);
-      
-      let totalCalories = 0;
-      let totalProtein = 0;
-      let totalFat = 0;
-      let totalCarbs = 0;
-      let totalFiber = 0;
-      let totalWeight = 0;
-
-      recipe.recipeIngredients.forEach((ri: RecipeIngredient & { ingredient: Ingredient }) => {
-        const ing = ingredients.find(i => i.id === ri.ingredientId);
-        if (!ing) return;
-
-        // Convert quantity to grams
-        let weightInG = parseFloat(ri.quantity);
-        if (ri.unit === "kg") weightInG *= 1000;
-        else if (ri.unit === "ml" || ri.unit === "l") {
-          const density = ing.densityGPerMl ? parseFloat(ing.densityGPerMl) : 1;
-          if (ri.unit === "l") weightInG *= 1000;
-          weightInG *= density;
-        }
-
-        totalWeight += weightInG;
-
-        // Calculate nutrition based on weight
-        const factor = weightInG / 100; // per 100g values
-        if (ing.caloriesPer100g) totalCalories += parseFloat(ing.caloriesPer100g) * factor;
-        if (ing.proteinPer100g) totalProtein += parseFloat(ing.proteinPer100g) * factor;
-        if (ing.fatPer100g) totalFat += parseFloat(ing.fatPer100g) * factor;
-        if (ing.carbsPer100g) totalCarbs += parseFloat(ing.carbsPer100g) * factor;
-        if (ing.fiberPer100g) totalFiber += parseFloat(ing.fiberPer100g) * factor;
-      });
-
-      // Also calculate per 100g of final product
-      const per100g = totalWeight > 0 ? {
-        calories: Math.round((totalCalories / totalWeight) * 100 * 10) / 10,
-        protein: Math.round((totalProtein / totalWeight) * 100 * 10) / 10,
-        fat: Math.round((totalFat / totalWeight) * 100 * 10) / 10,
-        carbs: Math.round((totalCarbs / totalWeight) * 100 * 10) / 10,
-        fiber: Math.round((totalFiber / totalWeight) * 100 * 10) / 10,
-      } : null;
-
-      res.json({
-        recipeName: recipe.name,
-        totalWeight: Math.round(totalWeight),
-        total: {
-          calories: Math.round(totalCalories),
-          protein: Math.round(totalProtein * 10) / 10,
-          fat: Math.round(totalFat * 10) / 10,
-          carbs: Math.round(totalCarbs * 10) / 10,
-          fiber: Math.round(totalFiber * 10) / 10,
-        },
-        per100g,
-        ingredientCount: recipe.recipeIngredients.length,
-      });
-    } catch (error) {
-      console.error("Error calculating nutrition:", error);
-      res.status(500).json({ error: "Failed to calculate nutrition" });
     }
   });
 }

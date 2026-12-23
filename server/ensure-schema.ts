@@ -49,6 +49,22 @@ export async function ensureRuntimeSchema(): Promise<void> {
         ADD CONSTRAINT "ingredient_categories_user_id_fkey"
         FOREIGN KEY ("user_id") REFERENCES "users"("id") ON DELETE SET NULL;
     `);
+    await migrationPool.query(`
+      ALTER TABLE "conversations"
+        ADD COLUMN IF NOT EXISTS "user_id" varchar REFERENCES "users"("id") ON DELETE CASCADE;
+    `);
+    await migrationPool.query(`
+      CREATE INDEX IF NOT EXISTS "idx_recipes_user_id" ON "recipes" ("user_id");
+      CREATE INDEX IF NOT EXISTS "idx_recipes_category_id" ON "recipes" ("category_id");
+      CREATE INDEX IF NOT EXISTS "idx_recipe_ingredients_recipe_id" ON "recipe_ingredients" ("recipe_id");
+      CREATE INDEX IF NOT EXISTS "idx_recipe_ingredients_ingredient_id" ON "recipe_ingredients" ("ingredient_id");
+      CREATE INDEX IF NOT EXISTS "idx_inventory_logs_user_id" ON "inventory_logs" ("user_id");
+      CREATE INDEX IF NOT EXISTS "idx_inventory_logs_ingredient_id" ON "inventory_logs" ("ingredient_id");
+      CREATE INDEX IF NOT EXISTS "idx_production_plans_user_id" ON "production_plans" ("user_id");
+      CREATE INDEX IF NOT EXISTS "idx_production_plan_recipes_plan_id" ON "production_plan_recipes" ("plan_id");
+      CREATE INDEX IF NOT EXISTS "idx_production_plan_recipes_recipe_id" ON "production_plan_recipes" ("recipe_id");
+      CREATE INDEX IF NOT EXISTS "idx_conversations_user_id" ON "conversations" ("user_id");
+    `);
     console.log("[schema] Runtime schema is ready");
   } finally {
     await migrationPool.end();

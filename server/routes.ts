@@ -2,9 +2,9 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { registerChatRoutes } from "./replit_integrations/chat";
-import { registerImageRoutes } from "./replit_integrations/image";
 import { registerAIRoutes } from "./ai-routes";
 import { requireAuth, requireAdmin, hashPassword, verifyPassword } from "./auth";
+import { loginRateLimiter } from "./rate-limit";
 import { 
   insertCategorySchema, 
   insertIngredientCategorySchema,
@@ -32,41 +32,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerIngredientMergeRoutes(app);
 
   // ==================== AUTH ROUTES ====================
-  app.post("/api/auth/register", async (req, res) => {
-    try {
-      const { username, password, displayName, language } = req.body;
-      if (!username || !password) {
-        return res.status(400).json({ message: "Username and password are required" });
-      }
-      if (password.length < 6) {
-        return res.status(400).json({ message: "Password must be at least 6 characters" });
-      }
-      if (language !== undefined && language !== "pl" && language !== "en") {
-        return res.status(400).json({ message: "Language must be 'pl' or 'en'" });
-      }
-      const existing = await storage.getUserByUsername(username);
-      if (existing) {
-        return res.status(409).json({ message: "Username already taken" });
-      }
-      const hashed = await hashPassword(password);
-      const user = await storage.createUser({ username, password: hashed, role: "user", displayName: displayName || null, language: language || "pl" });
-      req.session.userId = user.id;
-      req.session.userRole = user.role;
-      req.session.save((error) => {
-        if (error) {
-          logAuthError("register session save", error);
-          return res.status(500).json({ message: "Failed to save session" });
-        }
-        const { password: _, ...safeUser } = user;
-        res.status(201).json(safeUser);
-      });
-    } catch (error) {
-      logAuthError("register", error);
-      res.status(500).json({ message: "Failed to register" });
-    }
+  app.post("/api/auth/register", (_req, res) => {
+    return res.status(403).json({
+      message: "Rejestracja jest wyłączona. Konta tworzy administrator. / Registration is disabled. Accounts are created by an administrator.",
+    });
   });
 
-  app.post("/api/auth/login", async (req, res) => {
+  app.post("/api/auth/login", loginRateLimiter, async (req, res) => {
     try {
       const { username, password } = req.body;
       if (!username || !password) {
@@ -1046,7 +1018,6 @@ ${recipeSections}
 
   // Register AI chat routes
   registerChatRoutes(app);
-  registerImageRoutes(app);
   registerAIRoutes(app);
 
   const httpServer = createServer(app);

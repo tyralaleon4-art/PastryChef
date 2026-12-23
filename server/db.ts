@@ -1,7 +1,7 @@
 import { Pool as NeonPool, neonConfig } from '@neondatabase/serverless';
 import { Pool as PgPool } from 'pg';
 import { drizzle as drizzleNeon } from 'drizzle-orm/neon-serverless';
-import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
+import { drizzle as drizzlePg, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import ws from "ws";
 import * as schema from "@shared/schema";
 
@@ -16,7 +16,7 @@ const isExternalDatabase = process.env.DATABASE_URL.includes('render.com') ||
                            process.env.DATABASE_URL.includes('railway.app') ||
                            !process.env.DATABASE_URL.includes('neon.tech');
 
-let db;
+let db: NodePgDatabase<typeof schema>;
 let pool: any;
 
 if (isExternalDatabase) {
@@ -49,7 +49,7 @@ if (isExternalDatabase) {
     console.error('Unexpected database pool error:', err);
   });
   
-  db = drizzleNeon({ client: pool, schema });
+  db = drizzleNeon({ client: pool, schema }) as unknown as NodePgDatabase<typeof schema>;
 }
 
 export { db, pool };

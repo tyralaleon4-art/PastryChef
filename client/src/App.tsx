@@ -1,50 +1,60 @@
 import { Switch, Route } from "wouter";
-import { Component, ReactNode } from "react";
+import { Component, ReactNode, Suspense, lazy } from "react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
-import Dashboard from "@/pages/dashboard";
-import Recipes from "@/pages/recipes";
-import Ingredients from "@/pages/ingredients";
-import Calculator from "@/pages/calculator";
-import ProductionPlan from "@/pages/production-plan";
-import Inventory from "@/pages/inventory";
-import Reports from "@/pages/reports";
-import AIChat from "@/pages/ai-chat";
-import Login from "@/pages/login";
-import Admin from "@/pages/admin";
-import Settings from "@/pages/settings";
-import NotFound from "@/pages/not-found";
 import { Loader2, AlertTriangle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import BottomNav from "@/components/layout/bottom-nav";
 import { I18nProvider } from "@/i18n";
 
+const Dashboard = lazy(() => import("@/pages/dashboard"));
+const Recipes = lazy(() => import("@/pages/recipes"));
+const Ingredients = lazy(() => import("@/pages/ingredients"));
+const Calculator = lazy(() => import("@/pages/calculator"));
+const ProductionPlan = lazy(() => import("@/pages/production-plan"));
+const Inventory = lazy(() => import("@/pages/inventory"));
+const Reports = lazy(() => import("@/pages/reports"));
+const AIChat = lazy(() => import("@/pages/ai-chat"));
+const Login = lazy(() => import("@/pages/login"));
+const Admin = lazy(() => import("@/pages/admin"));
+const Settings = lazy(() => import("@/pages/settings"));
+const NotFound = lazy(() => import("@/pages/not-found"));
+
+function PageLoader() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background">
+      <Loader2 className="animate-spin text-primary" size={32} />
+    </div>
+  );
+}
+
 // ─── Error Boundary ────────────────────────────────────────────────────────────
-interface EBState { error: Error | null }
+interface EBState { hasError: boolean }
 class ErrorBoundary extends Component<{ children: ReactNode }, EBState> {
-  state: EBState = { error: null };
-  static getDerivedStateFromError(error: Error) { return { error }; }
+  state: EBState = { hasError: false };
+  static getDerivedStateFromError(): EBState {
+    return { hasError: true };
+  }
+  componentDidCatch(error: Error) {
+    console.error("Application error boundary caught:", error);
+  }
   render() {
-    if (this.state.error) {
+    if (this.state.hasError) {
       const isEnglish = document.documentElement.lang === "en";
       return (
         <div className="min-h-screen flex items-center justify-center bg-background p-6">
           <div className="max-w-md w-full text-center space-y-4">
             <AlertTriangle className="mx-auto text-destructive" size={48} />
-            <h1 className="text-xl font-bold">{isEnglish ? "Something went wrong" : "Coś poszło nie tak"}</h1>
+            <h1 className="text-xl font-bold">
+              {isEnglish ? "Something went wrong" : "Coś poszło nie tak"}
+            </h1>
             <p className="text-muted-foreground text-sm">
               {isEnglish
-                ? "If this is the first installation, run the database migration in the application shell:"
-                : "Jeśli to pierwsza instalacja, uruchom migrację bazy danych w konsoli aplikacji:"}
-            </p>
-            <pre className="bg-muted rounded p-3 text-left text-xs overflow-auto">
-              npx tsx server/migrate.ts
-            </pre>
-            <p className="text-xs text-muted-foreground font-mono break-all">
-              {this.state.error.message}
+                ? "An unexpected error occurred while displaying this view. Refresh the page to continue."
+                : "Wystąpił nieoczekiwany błąd podczas wyświetlania tej strony. Odśwież stronę, aby kontynuować."}
             </p>
             <Button onClick={() => window.location.reload()} className="gap-2">
               <RefreshCw size={16} />
@@ -63,32 +73,34 @@ function ProtectedRouter() {
   const { user, isLoading } = useAuth();
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Loader2 className="animate-spin text-primary" size={32} />
-      </div>
-    );
+    return <PageLoader />;
   }
 
   if (!user) {
-    return <Login />;
+    return (
+      <Suspense fallback={<PageLoader />}>
+        <Login />
+      </Suspense>
+    );
   }
 
   return (
     <>
-      <Switch>
-        <Route path="/" component={Dashboard} />
-        <Route path="/recipes" component={Recipes} />
-        <Route path="/ingredients" component={Ingredients} />
-        <Route path="/calculator" component={Calculator} />
-        <Route path="/production-plan" component={ProductionPlan} />
-        <Route path="/inventory" component={Inventory} />
-        <Route path="/reports" component={Reports} />
-        <Route path="/ai-chat" component={AIChat} />
-        <Route path="/admin" component={Admin} />
-        <Route path="/settings" component={Settings} />
-        <Route component={NotFound} />
-      </Switch>
+      <Suspense fallback={<PageLoader />}>
+        <Switch>
+          <Route path="/" component={Dashboard} />
+          <Route path="/recipes" component={Recipes} />
+          <Route path="/ingredients" component={Ingredients} />
+          <Route path="/calculator" component={Calculator} />
+          <Route path="/production-plan" component={ProductionPlan} />
+          <Route path="/inventory" component={Inventory} />
+          <Route path="/reports" component={Reports} />
+          <Route path="/ai-chat" component={AIChat} />
+          <Route path="/admin" component={Admin} />
+          <Route path="/settings" component={Settings} />
+          <Route component={NotFound} />
+        </Switch>
+      </Suspense>
       <BottomNav />
     </>
   );

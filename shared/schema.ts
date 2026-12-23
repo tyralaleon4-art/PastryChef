@@ -1,5 +1,5 @@
 import { sql, relations } from "drizzle-orm";
-import { pgTable, text, varchar, integer, decimal, timestamp, json, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, decimal, timestamp, json, boolean, index } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -81,7 +81,10 @@ export const recipes = pgTable("recipes", {
   totalYieldGrams: decimal("total_yield_grams", { precision: 10, scale: 2 }), // Fallback for scaling when ingredient metadata is missing (optional)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_recipes_user_id").on(table.userId),
+  index("idx_recipes_category_id").on(table.categoryId),
+]);
 
 export const recipeIngredients = pgTable("recipe_ingredients", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -90,7 +93,10 @@ export const recipeIngredients = pgTable("recipe_ingredients", {
   quantity: decimal("quantity", { precision: 10, scale: 3 }).notNull(),
   unit: text("unit").notNull(),
   notes: text("notes"),
-});
+}, (table) => [
+  index("idx_recipe_ingredients_recipe_id").on(table.recipeId),
+  index("idx_recipe_ingredients_ingredient_id").on(table.ingredientId),
+]);
 
 export const inventoryLogs = pgTable("inventory_logs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -100,7 +106,10 @@ export const inventoryLogs = pgTable("inventory_logs", {
   quantity: decimal("quantity", { precision: 10, scale: 3 }).notNull(),
   notes: text("notes"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_inventory_logs_user_id").on(table.userId),
+  index("idx_inventory_logs_ingredient_id").on(table.ingredientId),
+]);
 
 export const productionPlans = pgTable("production_plans", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -111,7 +120,9 @@ export const productionPlans = pgTable("production_plans", {
   archived: boolean("archived").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_production_plans_user_id").on(table.userId),
+]);
 
 export const productionPlanRecipes = pgTable("production_plan_recipes", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -122,7 +133,10 @@ export const productionPlanRecipes = pgTable("production_plan_recipes", {
   completed: boolean("completed").default(false),
   completedIngredients: json("completed_ingredients").$type<string[]>().default([]), // array of ingredient IDs that are completed
   completedInstructions: json("completed_instructions").$type<number[]>().default([]), // array of instruction indices that are completed
-});
+}, (table) => [
+  index("idx_production_plan_recipes_plan_id").on(table.planId),
+  index("idx_production_plan_recipes_recipe_id").on(table.recipeId),
+]);
 
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
@@ -200,9 +214,12 @@ export const productionPlanRecipesRelations = relations(productionPlanRecipes, (
 
 export const conversations = pgTable("conversations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, (table) => [
+  index("idx_conversations_user_id").on(table.userId),
+]);
 
 export const messages = pgTable("messages", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -334,6 +351,11 @@ export type InsertMessage = z.infer<typeof insertMessageSchema>;
 export type RecipeWithDetails = Recipe & {
   category: Category | null;
   recipeIngredients: (RecipeIngredient & { ingredient: Ingredient })[];
+  servings?: number | null;
+  calories?: number | null;
+  protein?: number | null;
+  fat?: number | null;
+  carbs?: number | null;
 };
 
 export type IngredientWithStock = Ingredient & {
