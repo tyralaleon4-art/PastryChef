@@ -63,6 +63,8 @@ export async function ensureRuntimeSchema(): Promise<void> {
       );
     `);
     await migrationPool.query(`
+      ALTER TABLE "recipes" ADD COLUMN IF NOT EXISTS "public_share_token" text;
+      CREATE UNIQUE INDEX IF NOT EXISTS "idx_recipes_public_share_token" ON "recipes" ("public_share_token");
       CREATE INDEX IF NOT EXISTS "idx_recipes_user_id" ON "recipes" ("user_id");
       CREATE INDEX IF NOT EXISTS "idx_recipes_category_id" ON "recipes" ("category_id");
       CREATE INDEX IF NOT EXISTS "idx_recipe_ingredients_recipe_id" ON "recipe_ingredients" ("recipe_id");

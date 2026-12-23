@@ -146,7 +146,12 @@ img[width="1"][height="1"][src^="data:image/gif"] {
   @media (min-width: 768px) {
     #root .md\:h-screen { height: var(--app-height); }
   }
-  [role="dialog"].fixed.top-0 { top: var(--status-height); height: var(--app-height); }
+  [role="dialog"].fixed.inset-y-0 { top: var(--status-height); height: var(--app-height); }
+  [role="dialog"].fixed.top-0 { top: var(--status-height); }
+  [role="dialog"].fixed.bottom-0 { max-height: min(96vh, var(--app-height)); }
+  @media (max-width: 639px) {
+    ol.fixed.top-0 { top: var(--status-height); }
+  }
 }
 
 /* ── Sidebar nav transition ── */

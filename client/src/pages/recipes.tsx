@@ -1,3 +1,4 @@
+import RecipeShare from "@/components/recipe-share";
 import { IngredientFilter } from "@/components/ingredient-filter";
 import { recipeIngredients, matchesRecipe } from "@/lib/recipe-analysis";
 import { useState, useLayoutEffect, useRef, useCallback, useMemo } from "react";
@@ -106,6 +107,7 @@ function RecipePreviewSheet({
         </SheetHeader>
 
         <div className="p-6 space-y-6">
+          <RecipeShare key={recipe.id} id={recipe.id} shared={Boolean(recipe.isShared)} />
           {/* Cost Summary */}
           <div className="grid grid-cols-3 gap-3">
             <div className="bg-muted rounded-lg p-3 text-center">

@@ -8,6 +8,13 @@ import { ensureRuntimeSchema } from "./ensure-schema";
 
 const app = express();
 app.set("trust proxy", 1); // Required for Render/Heroku reverse proxy (secure cookies)
+// Never serialize a raw recipe token, even on nested admin and plan responses.
+app.set("json replacer", (key: string, value: unknown) =>
+  key === "publicShareToken" || key === "public_share_token" ? undefined : value);
+app.use(["/share", "/api/public/recipes", "/api/recipes/:id/share"], (_req, res, next) => {
+  res.set({ "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow" });
+  next();
+});
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
@@ -38,31 +45,12 @@ app.use(session({
 app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;
-  let capturedJsonResponse: Record<string, any> | undefined = undefined;
-
-  const originalResJson = res.json;
-  res.json = function (bodyJson, ...args) {
-    capturedJsonResponse = bodyJson;
-    return originalResJson.apply(res, [bodyJson, ...args]);
-  };
-
   res.on("finish", () => {
-    const duration = Date.now() - start;
     if (path.startsWith("/api")) {
-      let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
-      const isSensitivePath = path.startsWith("/api/auth") || path.startsWith("/api/admin");
-      if (capturedJsonResponse && !isSensitivePath) {
-        logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
-      }
-
-      if (logLine.length > 80) {
-        logLine = logLine.slice(0, 79) + "…";
-      }
-
-      log(logLine);
+      const route = req.route?.path ?? "/api/unknown";
+      log(`${req.method} ${route} ${res.statusCode} in ${Date.now() - start}ms`);
     }
   });
-
   next();
 });
 
@@ -74,6 +62,10 @@ app.use((req, res, next) => {
     const status = err.status || err.statusCode || 500;
     const message = err.message || "Internal Server Error";
 
+    if (/^\/(share|api\/public|api\/recipes\/[^/]+\/share)/i.test(_req.path)) {
+      if (!res.headersSent) res.status(status).json({ message: "Unavailable" });
+      return;
+    }
     console.error(err);
     if (!res.headersSent) {
       res.status(status).json({ message });

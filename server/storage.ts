@@ -241,7 +241,8 @@ export class DatabaseStorage implements IStorage {
   }
 
   private normalizeRecipe<T extends Recipe>(r: T): T {
-    return { ...r, allergens: r.allergens ?? [], instructions: r.instructions ?? [] };
+    const { publicShareToken, ...fields } = r as T & { publicShareToken?: string | null };
+    return { ...fields, isShared: Boolean(publicShareToken), allergens: r.allergens ?? [], instructions: r.instructions ?? [] } as T;
   }
 
   private normalizePlanRecipe<T extends { completedIngredients: string[] | null; completedInstructions: number[] | null }>(pr: T): T {
@@ -490,6 +491,7 @@ export class DatabaseStorage implements IStorage {
   async updateRecipe(id: string, recipe: Partial<InsertRecipe>, userId: string): Promise<Recipe | undefined> {
     if (recipe.categoryId !== undefined) await this.assertOwnedRecipeCategory(recipe.categoryId, userId);
     const updateData: Partial<typeof recipes.$inferInsert> = { ...recipe, updatedAt: new Date() };
+    if (recipe.isActive === false) updateData.publicShareToken = null;
     if (recipe.allergens !== undefined) updateData.allergens = recipe.allergens;
     if (recipe.instructions !== undefined) updateData.instructions = recipe.instructions;
     const [updated] = await db.update(recipes).set(updateData).where(and(eq(recipes.id, id), eq(recipes.userId, userId))).returning();
@@ -568,6 +570,7 @@ export class DatabaseStorage implements IStorage {
         await this.assertValidSubrecipes(tx, id, subrecipesList, userId);
       }
       const updateData: Partial<typeof recipes.$inferInsert> = { ...recipe, updatedAt: new Date() };
+      if (recipe.isActive === false) updateData.publicShareToken = null;
       if (recipe.allergens !== undefined) updateData.allergens = recipe.allergens;
       if (recipe.instructions !== undefined) updateData.instructions = recipe.instructions;
       const [updated] = await tx.update(recipes).set(updateData)
@@ -748,7 +751,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteRecipe(id: string, userId: string): Promise<boolean> {
-    const [updated] = await db.update(recipes).set({ isActive: false }).where(and(eq(recipes.id, id), eq(recipes.userId, userId))).returning();
+    const [updated] = await db.update(recipes).set({ isActive: false, publicShareToken: null }).where(and(eq(recipes.id, id), eq(recipes.userId, userId))).returning();
     return !!updated;
   }
 

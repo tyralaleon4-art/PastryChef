@@ -1,5 +1,5 @@
 import { sql, relations } from "drizzle-orm";
-import { pgTable, text, varchar, integer, decimal, timestamp, json, boolean, index } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, decimal, timestamp, json, boolean, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -76,12 +76,14 @@ export const recipes = pgTable("recipes", {
   isVegan: boolean("is_vegan").default(false),
   isGlutenFree: boolean("is_gluten_free").default(false),
   isLactoseFree: boolean("is_lactose_free").default(false),
+  publicShareToken: text("public_share_token"),
   isActive: boolean("is_active").default(true),
   // Recipe scaling metadata
   totalYieldGrams: decimal("total_yield_grams", { precision: 10, scale: 2 }), // Fallback for scaling when ingredient metadata is missing (optional)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => [
+  uniqueIndex("idx_recipes_public_share_token").on(table.publicShareToken),
   index("idx_recipes_user_id").on(table.userId),
   index("idx_recipes_category_id").on(table.categoryId),
 ]);
@@ -301,6 +303,7 @@ export const insertRecipeSchema = createInsertSchema(recipes, {
 }).omit({
   id: true,
   createdAt: true,
+  publicShareToken: true,
   updatedAt: true,
   userId: true,
 });
@@ -346,7 +349,7 @@ export type InsertIngredientCategory = z.infer<typeof insertIngredientCategorySc
 export type Ingredient = typeof ingredients.$inferSelect;
 export type InsertIngredient = z.infer<typeof insertIngredientSchema>;
 
-export type Recipe = typeof recipes.$inferSelect;
+export type Recipe = Omit<typeof recipes.$inferSelect, "publicShareToken"> & { isShared?: boolean };
 export type InsertRecipe = z.infer<typeof insertRecipeSchema>;
 
 export type RecipeIngredient = typeof recipeIngredients.$inferSelect;

@@ -1,3 +1,4 @@
+import { registerRecipeSharing } from "./recipe-sharing";
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
@@ -36,6 +37,7 @@ function logAuthError(operation: string, error: unknown): void {
 
 export async function registerRoutes(app: Express): Promise<Server> {
   registerIngredientMergeRoutes(app);
+  registerRecipeSharing(app);
 
   // ==================== AUTH ROUTES ====================
   app.post("/api/auth/register", (_req, res) => {

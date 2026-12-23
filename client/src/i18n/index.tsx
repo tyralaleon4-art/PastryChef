@@ -203,14 +203,18 @@ Object.assign(en, {
 interface I18nContextValue { language: Language; t: (key: string, values?: Record<string, string | number>) => string; }
 const I18nContext = createContext<I18nContextValue | null>(null);
 
+export function translator(language: Language) {
+  return (key: string, values = {}) => {
+    const entry = resources[language][key] ?? resources.pl[key] ?? key;
+    return typeof entry === "function" ? entry(values) : entry;
+  };
+}
+
 export function I18nProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const language: Language = user?.language === "en" ? "en" : "pl";
   useEffect(() => { document.documentElement.lang = language; }, [language]);
-  const value = useMemo(() => ({ language, t: (key: string, values = {}) => {
-    const entry = resources[language][key] ?? resources.pl[key] ?? key;
-    return typeof entry === "function" ? entry(values) : entry;
-  }}), [language]);
+  const value = useMemo(() => ({ language, t: translator(language) }), [language]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 export function useI18n() {
