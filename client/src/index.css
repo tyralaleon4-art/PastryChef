@@ -124,6 +124,31 @@ img[width="1"][height="1"][src^="data:image/gif"] {
   background: linear-gradient(180deg, #F7F3EE 0%, #F7F3EE 45%, #E6DDD2 100%);
 }
 
+/* Keep the translucent iOS status bar above the installed app, including login. */
+@media (display-mode: standalone) {
+  body {
+    --status-height: env(safe-area-inset-top, 0px);
+    --app-height: calc(100vh - var(--status-height));
+    padding-top: var(--status-height);
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: var(--status-height);
+    background: #2B1B17;
+    pointer-events: none;
+    z-index: 9999;
+  }
+  #root .h-screen { height: var(--app-height); }
+  #root .min-h-screen { min-height: var(--app-height); }
+  @media (min-width: 768px) {
+    #root .md\:h-screen { height: var(--app-height); }
+  }
+  [role="dialog"].fixed.top-0 { top: var(--status-height); height: var(--app-height); }
+}
+
 /* ── Sidebar nav transition ── */
 .sidebar-nav {
   transition: transform 0.3s ease-in-out;
