@@ -33,7 +33,7 @@ export default function RecipePricingSection({
   const portionsNum = Math.max(1, parseInt(portions, 10) || 1);
 
   return (
-    <div className="rounded-lg border border-border bg-accent/40 p-4 space-y-4" data-testid="recipe-pricing-section">
+    <div className="rounded-lg border border-border bg-muted/40 p-4 space-y-4" data-testid="recipe-pricing-section">
       <div className="flex items-center gap-2">
         <BadgeDollarSign size={16} className="text-secondary" />
         <h4 className="font-semibold text-sm text-foreground">
@@ -97,7 +97,7 @@ export default function RecipePricingSection({
           <p className="text-[11px] text-muted-foreground">
             {isPl ? "Koszt / porcję" : "Cost / portion"}
           </p>
-          <p className="font-bold text-sm text-foreground mt-0.5" data-testid="pricing-cost-per-portion">
+          <p className="tabular-nums font-bold text-sm text-foreground mt-0.5" data-testid="pricing-cost-per-portion">
             {pricing.costPerPortion.toFixed(2)} PLN
           </p>
         </div>
@@ -106,7 +106,7 @@ export default function RecipePricingSection({
           <p className="text-[11px] text-muted-foreground">
             {isPl ? "Cena netto" : "Net price"}
           </p>
-          <p className="font-bold text-sm text-foreground mt-0.5" data-testid="pricing-net-price">
+          <p className="tabular-nums font-bold text-sm text-foreground mt-0.5" data-testid="pricing-net-price">
             {pricing.suggestedNetPerPortion.toFixed(2)} PLN
           </p>
           {portionsNum > 1 && (
@@ -120,7 +120,7 @@ export default function RecipePricingSection({
           <p className="text-[11px] text-muted-foreground">
             {isPl ? `Cena brutto (${vatRate}% VAT)` : `Gross price (${vatRate}% VAT)`}
           </p>
-          <p className="font-bold text-sm text-secondary mt-0.5" data-testid="pricing-gross-price">
+          <p className="tabular-nums font-bold text-sm text-secondary mt-0.5" data-testid="pricing-gross-price">
             {pricing.suggestedGrossPerPortion.toFixed(2)} PLN
           </p>
           {portionsNum > 1 && (
@@ -130,14 +130,14 @@ export default function RecipePricingSection({
           )}
         </div>
 
-        <div className="rounded-md bg-emerald-50 border border-emerald-200 p-2.5 text-center">
-          <p className="text-[11px] text-emerald-700">
+        <div className="rounded-md bg-success-soft border border-success/20 p-2.5 text-center">
+          <p className="text-[11px] text-success">
             {isPl ? "Zysk netto / porcję" : "Net profit / portion"}
           </p>
-          <p className="font-bold text-sm text-emerald-800 mt-0.5" data-testid="pricing-profit-per-portion">
+          <p className="tabular-nums font-bold text-sm text-success mt-0.5" data-testid="pricing-profit-per-portion">
             {pricing.profitPerPortion.toFixed(2)} PLN
           </p>
-          <p className="text-[10px] text-emerald-700">
+          <p className="text-[10px] text-success">
             {isPl ? "całość:" : "total:"} {pricing.profitTotal.toFixed(2)} PLN
           </p>
         </div>

@@ -184,7 +184,7 @@ export default function AIChatPage() {
                 "p-3 rounded-lg cursor-pointer transition-colors text-sm flex items-center justify-between group",
                 selectedConversationId === conv.id
                   ? "bg-primary text-primary-foreground"
-                  : "bg-accent text-accent-foreground hover:bg-accent/80"
+                  : "bg-muted text-foreground hover:bg-muted/80"
               )}
               onClick={() => { setSelectedConversationId(conv.id); onSelect?.(); }}
               data-testid={`conv-${conv.id}`}

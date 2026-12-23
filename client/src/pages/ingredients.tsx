@@ -14,6 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Search, Plus, Edit, Trash2, Package, Sparkles, CheckCircle2, Loader2, FolderCog } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { allergenLabels } from "@/lib/allergens";
 import { useI18n } from "@/i18n";
 import type { IngredientWithStock } from "@shared/schema";
 
@@ -125,7 +126,7 @@ export default function Ingredients() {
           title={t("ingredients.title")}
           subtitle={t("ingredients.subtitle")}
           action={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <IngredientCategoryDialog trigger={<Button variant="outline" data-testid="button-manage-ingredient-categories"><FolderCog size={16} className="mr-2" /><span className="hidden sm:inline">{t("ingredientCategories.manage")}</span><span className="sm:hidden">{t("ingredientCategories.categories")}</span></Button>} />
               <Button
                 variant="outline"
@@ -136,9 +137,9 @@ export default function Ingredients() {
                 {fillNutrition.isPending ? (
                   <><Loader2 size={16} className="mr-2 animate-spin" />{t("ingredients.aiFilling")}</>
                 ) : nutritionDone ? (
-                  <><CheckCircle2 size={16} className="mr-2 text-green-500" />{t("ingredients.done")}</>
+                  <><CheckCircle2 size={16} className="mr-2 text-success" />{t("ingredients.done")}</>
                 ) : (
-                  <><Sparkles size={16} className="mr-2 text-amber-500" />{t("ingredients.aiNutrition")}</>
+                  <><Sparkles size={16} className="mr-2 text-accent" />{t("ingredients.aiNutrition")}</>
                 )}
               </Button>
               <AddIngredientDialog onUseExisting={useExistingIngredient} />
@@ -236,9 +237,9 @@ export default function Ingredients() {
                           <div className="flex-1 min-w-0">
                             <h3 className="font-semibold text-base leading-tight">{ingredient.name}</h3>
                             <div className="flex gap-1 mt-1">
-                              {ingredient.isVegan && <Badge variant="outline" className="text-xs text-green-600">V</Badge>}
-                              {ingredient.isGlutenFree && <Badge variant="outline" className="text-xs text-blue-600">GF</Badge>}
-                              {ingredient.isLactoseFree && <Badge variant="outline" className="text-xs text-purple-600">LF</Badge>}
+                              {ingredient.isVegan && <Badge variant="diet" className="text-xs">V</Badge>}
+                              {ingredient.isGlutenFree && <Badge variant="diet" className="text-xs">GF</Badge>}
+                              {ingredient.isLactoseFree && <Badge variant="diet" className="text-xs">LF</Badge>}
                             </div>
                           </div>
                         </div>
@@ -261,19 +262,19 @@ export default function Ingredients() {
                         </div>
                         <div>
                           <div className="text-muted-foreground">{t("ingredients.pricePerKg")}</div>
-                          <div className="mt-1 font-medium">
+                          <div className="mt-1 tabular-nums font-medium">
                             {Number(ingredient.costPerUnit).toFixed(2)} PLN
                           </div>
                         </div>
                         <div>
                           <div className="text-muted-foreground">{t("ingredients.stock")}</div>
-                          <div className="mt-1 font-medium">
+                          <div className="mt-1 tabular-nums font-medium">
                             {Number(ingredient.currentStock).toFixed(1)} {ingredient.unit}
                           </div>
                         </div>
                         <div>
                           <div className="text-muted-foreground">{t("ingredients.minimumStock")}</div>
-                          <div className="mt-1 font-medium">
+                          <div className="mt-1 tabular-nums font-medium">
                             {Number(ingredient.minimumStock).toFixed(1)} {ingredient.unit}
                           </div>
                         </div>
@@ -292,14 +293,14 @@ export default function Ingredients() {
                         <div>
                            <div className="text-sm text-muted-foreground mb-1">{t("recipe.allergens")}</div>
                           <div className="flex flex-wrap gap-1">
-                            {ingredient.allergens.slice(0, 3).map((allergen) => (
-                              <Badge key={allergen} variant="destructive" className="text-xs">
-                                {t(`allergens.${allergen}`)}
+                            {allergenLabels(ingredient.allergens, t).slice(0, 3).map((allergen) => (
+                              <Badge key={allergen} variant="allergen" className="text-xs">
+                                {allergen}
                               </Badge>
                             ))}
-                            {ingredient.allergens.length > 3 && (
-                              <Badge variant="destructive" className="text-xs">
-                                +{ingredient.allergens.length - 3}
+                            {allergenLabels(ingredient.allergens, t).length > 3 && (
+                              <Badge variant="allergen" className="text-xs">
+                                +{allergenLabels(ingredient.allergens, t).length - 3}
                               </Badge>
                             )}
                           </div>
@@ -368,14 +369,14 @@ export default function Ingredients() {
                 </TableHeader>
                 <TableBody>
                   {filteredIngredients.map((ingredient) => (
-                    <TableRow key={ingredient.id} className={selectedExistingId === ingredient.id ? "bg-accent ring-1 ring-primary" : ""} data-ingredient-id={ingredient.id} data-testid={`ingredient-row-${ingredient.id}`}>
+                    <TableRow key={ingredient.id} className={selectedExistingId === ingredient.id ? "bg-muted ring-1 ring-primary" : ""} data-ingredient-id={ingredient.id} data-testid={`ingredient-row-${ingredient.id}`}>
                       <TableCell className="font-medium">
                         <div>
                           <div className="font-semibold">{ingredient.name}</div>
                           <div className="text-xs text-muted-foreground flex gap-1 mt-1">
-                            {ingredient.isVegan && <Badge variant="outline" className="text-xs text-green-600">V</Badge>}
-                            {ingredient.isGlutenFree && <Badge variant="outline" className="text-xs text-blue-600">GF</Badge>}
-                            {ingredient.isLactoseFree && <Badge variant="outline" className="text-xs text-purple-600">LF</Badge>}
+                            {ingredient.isVegan && <Badge variant="diet" className="text-xs">V</Badge>}
+                            {ingredient.isGlutenFree && <Badge variant="diet" className="text-xs">GF</Badge>}
+                            {ingredient.isLactoseFree && <Badge variant="diet" className="text-xs">LF</Badge>}
                           </div>
                         </div>
                       </TableCell>
@@ -386,13 +387,13 @@ export default function Ingredients() {
                           <span className="text-muted-foreground text-sm">-</span>
                         )}
                       </TableCell>
-                      <TableCell className="font-medium">
+                      <TableCell className="tabular-nums whitespace-nowrap">
                         {Number(ingredient.costPerUnit).toFixed(2)} PLN
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="tabular-nums whitespace-nowrap">
                         {Number(ingredient.currentStock).toFixed(1)} {ingredient.unit}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="tabular-nums whitespace-nowrap">
                         {Number(ingredient.minimumStock).toFixed(1)} {ingredient.unit}
                       </TableCell>
                       <TableCell>
@@ -406,14 +407,14 @@ export default function Ingredients() {
                       <TableCell>
                         {ingredient.allergens && ingredient.allergens.length > 0 ? (
                           <div className="flex flex-wrap gap-1 max-w-32">
-                            {ingredient.allergens.slice(0, 2).map((allergen) => (
-                              <Badge key={allergen} variant="destructive" className="text-xs">
-                                {t(`allergens.${allergen}`)}
+                            {allergenLabels(ingredient.allergens, t).slice(0, 2).map((allergen) => (
+                              <Badge key={allergen} variant="allergen" className="text-xs">
+                                {allergen}
                               </Badge>
                             ))}
-                            {ingredient.allergens.length > 2 && (
-                              <Badge variant="destructive" className="text-xs">
-                                +{ingredient.allergens.length - 2}
+                            {allergenLabels(ingredient.allergens, t).length > 2 && (
+                              <Badge variant="allergen" className="text-xs">
+                                +{allergenLabels(ingredient.allergens, t).length - 2}
                               </Badge>
                             )}
                           </div>

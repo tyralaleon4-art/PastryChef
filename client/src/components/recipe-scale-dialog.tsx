@@ -17,9 +17,10 @@ import { calculateRecipeWeight, scaleQuantity, formatQuantity } from "@shared/un
 import {
   calculatePanScaleFactor,
   calculateRecipeMetrics,
+  convertIngredientToGrams,
   getRecipeBaseWeightGrams,
 } from "@shared/recipeMetrics";
-import PrintableRecipe from "./printable-recipe";
+import PrintableRecipe, { PRINT_WIDTH_PX } from "./printable-recipe";
 import RecipePricingSection from "./recipe-pricing-section";
 import type { RecipeWithDetails, Ingredient } from "@shared/schema";
 import { BRANDING } from "@/config/branding";
@@ -37,7 +38,8 @@ interface ScaledIngredient {
   originalUnit: string;
   scaledQuantity: number;
   scaledUnit: string;
-  cost?: number;
+  weightGrams: number;
+  lineCost?: number;
   isSubrecipe?: boolean;
 }
 
@@ -265,6 +267,8 @@ export default function RecipeScaleDialog({
       const originalQty = parseFloat(ri.quantity.toString());
       const scaledQty = scaleQuantity(originalQty, ri.unit, factor);
 
+      const weightGrams = convertIngredientToGrams(scaledQty, ri.unit, ingredient ?? ri.ingredient);
+
       return {
         ingredientId: ri.ingredientId,
         ingredientName: ingredient?.name || messages.unknownIngredient,
@@ -272,7 +276,8 @@ export default function RecipeScaleDialog({
         originalUnit: ri.unit,
         scaledQuantity: scaledQty,
         scaledUnit: ri.unit,
-        cost: ingredient?.costPerUnit ? parseFloat(ingredient.costPerUnit) : undefined,
+        weightGrams,
+        lineCost: ingredient?.costPerUnit ? parseFloat(ingredient.costPerUnit) * (weightGrams / 1000) : undefined,
       };
     });
 
@@ -282,6 +287,11 @@ export default function RecipeScaleDialog({
       const unit = sr.unit || "g";
       const scaledQty = scaleQuantity(originalQty, unit === "portions" ? "pcs" : unit, factor);
 
+      const childMetrics = child ? calculateRecipeMetrics(child, recipeMap) : undefined;
+      const weightGrams = unit === "portions"
+        ? scaledQty * (childMetrics?.totalWeightGrams ?? 0)
+        : convertIngredientToGrams(scaledQty, unit);
+
       return {
         ingredientId: `sub:${sr.id}`,
         ingredientName: child?.name || sr.childRecipe?.name || messages.unknownIngredient,
@@ -290,6 +300,8 @@ export default function RecipeScaleDialog({
         scaledQuantity: scaledQty,
         scaledUnit: unit,
         isSubrecipe: true,
+        weightGrams,
+        lineCost: childMetrics ? childMetrics.costPerKg * (weightGrams / 1000) : undefined,
       };
     });
 
@@ -313,11 +325,11 @@ export default function RecipeScaleDialog({
     messages.unknownIngredient,
   ]);
 
-  const totalCost = useMemo(() => {
-    if (!canScale || !selectedRecipe || scaleFactor <= 0) return 0;
-    const baseMetrics = calculateRecipeMetrics(selectedRecipe, recipeMap);
-    return baseMetrics.totalCost * scaleFactor;
-  }, [canScale, selectedRecipe, recipeMap, scaleFactor]);
+  const baseMetrics = useMemo(
+    () => (selectedRecipe ? calculateRecipeMetrics(selectedRecipe, recipeMap) : null),
+    [selectedRecipe, recipeMap],
+  );
+  const totalCost = canScale && baseMetrics && scaleFactor > 0 ? baseMetrics.totalCost * scaleFactor : 0;
 
   const displayUnit = (unit: string) => (unit === "portions" ? messages.portionsUnit : unit);
 
@@ -360,26 +372,13 @@ export default function RecipeScaleDialog({
   const ingredientsWithPercentages = useMemo(() => {
     if (!canScale || scaledIngredients.length === 0) return [];
 
-    const toGrams = (si: ScaledIngredient) => {
-      if (si.scaledUnit === "kg" || si.scaledUnit === "l") return si.scaledQuantity * 1000;
-      if (si.scaledUnit === "portions") {
-        const subId = si.ingredientId.replace(/^sub:/, "");
-        const sr = selectedRecipe?.recipeSubrecipes?.find((s) => s.id === subId);
-        const child = sr ? recipeMap.get(sr.childRecipeId) ?? (sr.childRecipe as RecipeWithDetails | undefined) : undefined;
-        const childWeight = child ? getRecipeBaseWeightGrams(child, recipeMap) : 0;
-        return childWeight * si.scaledQuantity;
-      }
-      return si.scaledQuantity;
-    };
+    const totalScaledWeight = scaledIngredients.reduce((sum, si) => sum + si.weightGrams, 0);
 
-    const totalScaledWeight = scaledIngredients.reduce((sum, si) => sum + toGrams(si), 0);
-
-    return scaledIngredients.map((si) => {
-      const weight = toGrams(si);
-      const percentage = totalScaledWeight > 0 ? (weight / totalScaledWeight) * 100 : 0;
-      return { ...si, percentage };
-    });
-  }, [scaledIngredients, canScale, selectedRecipe, recipeMap]);
+    return scaledIngredients.map((si) => ({
+      ...si,
+      percentage: totalScaledWeight > 0 ? (si.weightGrams / totalScaledWeight) * 100 : 0,
+    }));
+  }, [scaledIngredients, canScale]);
 
   const documentTitle = selectedRecipe
     ? `${selectedRecipe.name} - ${messages.scaledRecipe} - ${BRANDING.productName}`
@@ -469,10 +468,31 @@ export default function RecipeScaleDialog({
         if (!printIframe.contentDocument) {
           throw new Error("Content document not available");
         }
-        const element = printIframe.contentDocument.body;
+        const printDocument = printIframe.contentDocument;
+        const element = printDocument.querySelector<HTMLElement>(".pp-print");
+        if (!element) {
+          throw new Error("Printable recipe not available");
+        }
+        await printDocument.fonts.ready;
+
+        // Keep long recipes sharp without exceeding the iOS Safari canvas limit (~16.7 MP).
+        const maxScale = Math.sqrt(15_000_000 / (PRINT_WIDTH_PX * element.offsetHeight));
+        const scale = isIOSDevice ? Math.min(2, maxScale) : 2;
+
+        // Blocks that must not be cut in half by a page boundary.
+        const elementTop = element.getBoundingClientRect().top;
+        const blocks = Array.from(
+          element.querySelectorAll<HTMLElement>("tr, .pp-step, .pp-allergens, .pp-kpis, .pp-section-title, .pp-footer"),
+        ).map((block) => {
+          const rect = block.getBoundingClientRect();
+          // A section title stays with the first lines that follow it.
+          const keepWithNext = block.classList.contains("pp-section-title") ? 64 : 0;
+          return { top: (rect.top - elementTop) * scale, bottom: (rect.bottom - elementTop + keepWithNext) * scale };
+        });
 
         const canvas = await html2canvas(element, {
-          scale: isIOSDevice ? 1.25 : 2,
+          scale,
+          windowWidth: PRINT_WIDTH_PX + 76,
           useCORS: true,
           allowTaint: false,
           backgroundColor: "#ffffff",
@@ -491,8 +511,19 @@ export default function RecipeScaleDialog({
         const availableHeight = pdfHeight - margin * 2;
         const canvasPixelsPerPage = Math.floor((availableHeight * canvas.width) / availableWidth);
 
-        for (let sourceY = 0; sourceY < canvas.height; sourceY += canvasPixelsPerPage) {
-          const sliceHeight = Math.min(canvasPixelsPerPage, canvas.height - sourceY);
+        const findPageEnd = (start: number) => {
+          const limit = start + canvasPixelsPerPage;
+          if (limit >= canvas.height) return canvas.height;
+          let end = limit;
+          for (let i = blocks.length - 1; i >= 0; i--) {
+            if (blocks[i].top < end - 2 && blocks[i].bottom > end + 2) end = Math.floor(blocks[i].top);
+          }
+          return end > start ? end : limit;
+        };
+
+        for (let sourceY = 0, pageEnd = 0; sourceY < canvas.height; sourceY = pageEnd) {
+          pageEnd = findPageEnd(sourceY);
+          const sliceHeight = pageEnd - sourceY;
           const pageCanvas = document.createElement("canvas");
           pageCanvas.width = canvas.width;
           pageCanvas.height = sliceHeight;
@@ -504,7 +535,7 @@ export default function RecipeScaleDialog({
 
           if (sourceY > 0) pdf.addPage();
           pdf.addImage(
-            pageCanvas.toDataURL("image/jpeg", 0.88),
+            pageCanvas.toDataURL("image/jpeg", 0.92),
             "JPEG",
             margin,
             margin,
@@ -540,10 +571,6 @@ export default function RecipeScaleDialog({
     }
     handlePrint();
   };
-
-  const printableTargetWeight =
-    scaleMode === "pan" ? String(Math.round(computedTargetGrams)) : targetWeight;
-  const printableTargetUnit = scaleMode === "pan" ? "g" : targetUnit;
 
   return (
     <ResponsiveDialog
@@ -702,9 +729,9 @@ export default function RecipeScaleDialog({
                   <p className="text-sm text-muted-foreground mt-1">{selectedRecipe.description}</p>
                 )}
                 <div className="flex flex-wrap gap-2 mt-2">
-                  {selectedRecipe.isVegan && <Badge variant="secondary">{messages.vegan}</Badge>}
-                  {selectedRecipe.isGlutenFree && <Badge variant="secondary">{messages.glutenFree}</Badge>}
-                  {selectedRecipe.isLactoseFree && <Badge variant="secondary">{messages.lactoseFree}</Badge>}
+                  {selectedRecipe.isVegan && <Badge variant="diet">{messages.vegan}</Badge>}
+                  {selectedRecipe.isGlutenFree && <Badge variant="diet">{messages.glutenFree}</Badge>}
+                  {selectedRecipe.isLactoseFree && <Badge variant="diet">{messages.lactoseFree}</Badge>}
                 </div>
               </div>
               {canScale && (
@@ -728,14 +755,14 @@ export default function RecipeScaleDialog({
 
         {/* Missing Data Warnings */}
         {missingData.length > 0 && (
-          <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 p-3 rounded-lg">
+          <div className="bg-warning-soft border border-warning/20 p-3 rounded-lg">
             <div className="flex items-start space-x-2">
-              <AlertTriangle className="text-yellow-600 dark:text-yellow-400 mt-0.5" size={16} />
+              <AlertTriangle className="text-warning mt-0.5" size={16} />
               <div>
-                <p className="text-sm font-medium text-yellow-800 dark:text-yellow-200">
+                <p className="text-sm font-medium text-warning">
                   {messages.missingConversionData}
                 </p>
-                <ul className="text-xs text-yellow-700 dark:text-yellow-300 mt-1 ml-2">
+                <ul className="text-xs text-warning mt-1 ml-2">
                   {missingData.slice(0, 3).map((item, index) => (
                     <li key={index}>• {item}</li>
                   ))}
@@ -803,13 +830,13 @@ export default function RecipeScaleDialog({
                             {si.ingredientName}
                           </span>
                         </td>
-                        <td className="p-3 text-right text-muted-foreground">
+                        <td className="p-3 text-right tabular-nums text-muted-foreground">
                           {formatQuantity(si.originalQuantity, si.originalUnit)} {displayUnit(si.originalUnit)}
                         </td>
-                        <td className="p-3 text-right font-medium">
+                        <td className="p-3 text-right tabular-nums font-medium">
                           {formatQuantity(si.scaledQuantity, si.scaledUnit)} {displayUnit(si.scaledUnit)}
                         </td>
-                        <td className="p-3 text-right font-medium text-primary" data-testid={`percentage-${index}`}>
+                        <td className="p-3 text-right tabular-nums font-medium text-secondary" data-testid={`percentage-${index}`}>
                           {si.percentage.toFixed(1)}%
                         </td>
                       </tr>
@@ -821,7 +848,7 @@ export default function RecipeScaleDialog({
               {totalCost > 0 && (
                 <div className="mt-3 text-right text-sm">
                   <span className="text-muted-foreground">{messages.estimatedCost} </span>
-                  <span className="font-semibold">{totalCost.toFixed(2)} PLN</span>
+                  <span className="tabular-nums font-semibold">{totalCost.toFixed(2)} PLN</span>
                 </div>
               )}
             </div>
@@ -847,19 +874,20 @@ export default function RecipeScaleDialog({
       </div>
 
       {/* Hidden printable component */}
-      {canScale && selectedRecipe && (
+      {canScale && selectedRecipe && baseMetrics && (
         <div style={{ display: "none" }}>
           <PrintableRecipe
             ref={printRef}
             recipe={selectedRecipe}
             author={author}
             language={language}
-            targetWeight={printableTargetWeight}
-            targetUnit={printableTargetUnit}
-            originalWeight={originalWeight}
             scaledIngredients={scaledIngredients}
             scaleFactor={scaleFactor}
-            totalCost={totalCost > 0 ? totalCost : undefined}
+            totalCost={totalCost}
+            allergens={baseMetrics.allergens}
+            isVegan={Boolean(selectedRecipe.isVegan) && baseMetrics.isVegan}
+            isGlutenFree={Boolean(selectedRecipe.isGlutenFree) && baseMetrics.isGlutenFree}
+            isLactoseFree={Boolean(selectedRecipe.isLactoseFree) && baseMetrics.isLactoseFree}
           />
         </div>
       )}

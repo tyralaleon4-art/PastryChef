@@ -16,6 +16,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Trash2, Edit, Shield, User, ChefHat, Loader2, BookOpen, Utensils, Tag, Download, CheckCircle2 } from "lucide-react";
+import { allergenLabels } from "@/lib/allergens";
 import { useI18n } from "@/i18n";
 import { enAiAdmin, plAiAdmin } from "@/i18n/ai-admin";
 import IngredientDuplicates from "@/components/ingredient-duplicates";
@@ -247,7 +248,7 @@ function UserRecipesSheet({ user, users, currentUserId, open, onClose }: {
                     {importAll.isPending ? (
                       <><Loader2 size={14} className="mr-2 animate-spin" />{t("admin.copying")}</>
                     ) : importAll.isSuccess ? (
-                      <><CheckCircle2 size={14} className="mr-2 text-green-500" />{t("admin.copied")}</>
+                      <><CheckCircle2 size={14} className="mr-2 text-success" />{t("admin.copied")}</>
                     ) : (
                       <><Download size={14} className="mr-2" />{t("admin.copyAll")}</>
                     )}
@@ -271,16 +272,16 @@ function UserRecipesSheet({ user, users, currentUserId, open, onClose }: {
         ) : (
           <div className="space-y-3">
             {data.recipes.map(recipe => (
-              <div key={recipe.id} className="border rounded-lg p-4 bg-card hover:bg-accent/20 transition-colors">
+              <div key={recipe.id} className="border rounded-lg p-4 bg-card hover:bg-muted/20 transition-colors">
                 <div className="flex items-start justify-between gap-2 mb-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <Utensils size={15} className="text-primary flex-shrink-0" />
                     <span className="font-medium truncate">{recipe.name}</span>
                   </div>
                   <div className="flex gap-1 flex-shrink-0 flex-wrap justify-end">
-                     {recipe.isVegan && <Badge variant="outline" className="text-green-600 text-xs">{t("admin.vegan")}</Badge>}
-                     {recipe.isGlutenFree && <Badge variant="outline" className="text-blue-600 text-xs">{t("admin.glutenFree")}</Badge>}
-                     {recipe.isLactoseFree && <Badge variant="outline" className="text-purple-600 text-xs">{t("admin.lactoseFree")}</Badge>}
+                     {recipe.isVegan && <Badge variant="diet" className="text-xs">{t("admin.vegan")}</Badge>}
+                     {recipe.isGlutenFree && <Badge variant="diet" className="text-xs">{t("admin.glutenFree")}</Badge>}
+                     {recipe.isLactoseFree && <Badge variant="diet" className="text-xs">{t("admin.lactoseFree")}</Badge>}
                   </div>
                 </div>
 
@@ -305,7 +306,7 @@ function UserRecipesSheet({ user, users, currentUserId, open, onClose }: {
                     <span className="capitalize">{difficultyLabel[recipe.difficulty] ?? recipe.difficulty}</span>
                   )}
                   {recipe.allergens && recipe.allergens.length > 0 && (
-                     <span className="text-amber-600">{t("admin.allergens", { allergens: recipe.allergens.join(", ") })}</span>
+                     <span className="text-allergen">{t("admin.allergens", { allergens: allergenLabels(recipe.allergens, t).join(", ") })}</span>
                   )}
                 </div>
               </div>
@@ -400,7 +401,7 @@ export default function Admin() {
             <Card>
               <CardContent className="pt-6">
                 <div className="flex items-center gap-3">
-                  <div className="bg-blue-500/10 rounded-full p-2"><ChefHat className="text-blue-500" size={20} /></div>
+                  <div className="bg-accent/10 rounded-full p-2"><ChefHat className="text-accent" size={20} /></div>
                   <div>
                     <p className="text-2xl font-bold">{regularUsers.length}</p>
                      <p className="text-sm text-muted-foreground">{t("admin.employees")}</p>
@@ -411,7 +412,7 @@ export default function Admin() {
             <Card>
               <CardContent className="pt-6">
                 <div className="flex items-center gap-3">
-                  <div className="bg-amber-500/10 rounded-full p-2"><Shield className="text-amber-500" size={20} /></div>
+                  <div className="bg-accent/10 rounded-full p-2"><Shield className="text-accent" size={20} /></div>
                   <div>
                     <p className="text-2xl font-bold">{admins.length}</p>
                      <p className="text-sm text-muted-foreground">{t("admin.administrators")}</p>
@@ -438,12 +439,12 @@ export default function Admin() {
                   {users.map(u => (
                     <div
                       key={u.id}
-                      className="flex items-center justify-between p-4 rounded-lg border bg-card hover:bg-accent/30 transition-colors"
+                      className="flex items-center justify-between p-4 rounded-lg border bg-card hover:bg-muted/30 transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className={`rounded-full p-2 ${u.role === "admin" ? "bg-amber-500/10" : "bg-primary/10"}`}>
+                        <div className={`rounded-full p-2 ${u.role === "admin" ? "bg-accent/10" : "bg-primary/10"}`}>
                           {u.role === "admin" ? (
-                            <Shield size={16} className="text-amber-500" />
+                            <Shield size={16} className="text-accent" />
                           ) : (
                             <User size={16} className="text-primary" />
                           )}

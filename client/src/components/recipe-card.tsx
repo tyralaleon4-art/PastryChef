@@ -9,6 +9,7 @@ import { calculateRecipeMetrics } from "@shared/recipeMetrics";
 import RecipeNutrition from "./recipe-nutrition";
 import AddRecipeDialog from "./add-recipe-dialog";
 import RecipeScaleDialog from "./recipe-scale-dialog";
+import { allergenLabels } from "@/lib/allergens";
 import { useI18n } from "@/i18n";
 import { useToast } from "@/hooks/use-toast";
 
@@ -51,9 +52,7 @@ export default function RecipeCard({ recipe, recipeMap }: RecipeCardProps) {
   });
 
   return (
-    <Card className="recipe-card bg-white border border-border rounded-xl shadow-sm hover:shadow-md transition-all overflow-hidden" data-testid={`recipe-card-${recipe.id}`}>
-      {/* Gold top accent strip */}
-      <div className="h-0.5 bg-gradient-to-r from-secondary/60 via-secondary to-secondary/60" />
+    <Card className="hover:border-accent/50 transition-colors overflow-hidden" data-testid={`recipe-card-${recipe.id}`}>
       <CardContent className="p-4">
         <div className="flex items-start justify-between mb-3 gap-2">
           <div className="flex-1 min-w-0">
@@ -68,7 +67,7 @@ export default function RecipeCard({ recipe, recipeMap }: RecipeCardProps) {
             )}
           </div>
           <div className="text-right flex-shrink-0">
-            <div className="text-base font-bold text-secondary" data-testid={`recipe-cost-${recipe.id}`}>
+            <div className="tabular-nums text-base font-bold text-secondary" data-testid={`recipe-cost-${recipe.id}`}>
               {metrics.costPerKg.toFixed(2)} zł
             </div>
             <div className="text-[10px] text-muted-foreground">/ kg</div>
@@ -82,22 +81,22 @@ export default function RecipeCard({ recipe, recipeMap }: RecipeCardProps) {
             </Badge>
           )}
           {subrecipeCount > 0 && (
-            <Badge variant="outline" className="text-xs text-amber-800 border-amber-300 bg-amber-50">
+            <Badge variant="outline" className="text-xs text-secondary border-accent/40">
               <Layers size={10} className="mr-1" />
               {subrecipeCount} {isPl ? "półpr." : "sub."}
             </Badge>
           )}
-          {recipe.isVegan && <Badge variant="outline" className="text-xs text-emerald-700 border-emerald-300 bg-emerald-50">{t("recipe.vegan")}</Badge>}
-          {recipe.isGlutenFree && <Badge variant="outline" className="text-xs text-blue-700 border-blue-300 bg-blue-50">{t("recipe.glutenFree")}</Badge>}
-          {recipe.isLactoseFree && <Badge variant="outline" className="text-xs text-purple-700 border-purple-300 bg-purple-50">{t("recipe.lactoseFree")}</Badge>}
+          {recipe.isVegan && <Badge variant="diet" className="text-xs">{t("recipe.vegan")}</Badge>}
+          {recipe.isGlutenFree && <Badge variant="diet" className="text-xs">{t("recipe.glutenFree")}</Badge>}
+          {recipe.isLactoseFree && <Badge variant="diet" className="text-xs">{t("recipe.lactoseFree")}</Badge>}
         </div>
 
         {metrics.allergens.length > 0 && (
           <div className="mb-3">
             <div className="text-[10px] text-muted-foreground uppercase tracking-wide mb-1">{t("recipe.allergens")}</div>
             <div className="flex flex-wrap gap-1">
-              {metrics.allergens.map((allergen) => (
-                <Badge key={allergen} variant="destructive" className="text-[10px]">
+              {allergenLabels(metrics.allergens, t).map((allergen) => (
+                <Badge key={allergen} variant="allergen" className="text-[10px]">
                   {allergen}
                 </Badge>
               ))}

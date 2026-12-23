@@ -145,7 +145,7 @@ export default function IngredientDuplicates() {
       {source && target && <>
         <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead><tr><th>{pl ? "Pole" : "Field"}</th><th>{pl ? "Zachowamy" : "Keep"}</th><th>{pl ? "Usuniemy" : "Discard"}</th></tr></thead>
-          <tbody>{Object.keys(labels).map(key => <tr key={key} className={JSON.stringify(target[key]) !== JSON.stringify(source[key]) ? "bg-amber-100 text-black" : ""}>
+          <tbody>{Object.keys(labels).map(key => <tr key={key} className={JSON.stringify(target[key]) !== JSON.stringify(source[key]) ? "bg-warning-soft text-foreground" : ""}>
             <td className="p-2">{pl ? labels[key] : key.replaceAll("_", " ")}</td><td className="p-2 break-all">{show(target[key])}</td><td className="p-2 break-all">{show(source[key])}</td>
           </tr>)}</tbody>
         </table></div>

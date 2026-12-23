@@ -17,6 +17,7 @@ import { Separator } from "@/components/ui/separator";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Search, Plus, Utensils, Calculator, Edit, Trash2, Eye, X, ChefHat, Leaf, Wheat, Milk, AlertTriangle, Copy, Layers } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { allergenLabels } from "@/lib/allergens";
 import { useI18n } from "@/i18n";
 import RecipePricingSection from "@/components/recipe-pricing-section";
 import { calculateRecipeMetrics, convertIngredientToKg } from "@shared/recipeMetrics";
@@ -80,7 +81,7 @@ function RecipePreviewSheet({
 
           <div className="flex flex-wrap gap-2 mt-3">
             {recipe.category && (
-              <Badge className="bg-secondary text-secondary-foreground border-0 text-xs">
+              <Badge className="bg-primary-foreground text-primary border-0 text-xs">
                 {recipe.category.name}
               </Badge>
             )}
@@ -105,19 +106,19 @@ function RecipePreviewSheet({
         <div className="p-6 space-y-6">
           {/* Cost Summary */}
           <div className="grid grid-cols-3 gap-3">
-            <div className="bg-accent rounded-lg p-3 text-center">
+            <div className="bg-muted rounded-lg p-3 text-center">
               <p className="text-xs text-muted-foreground mb-1">{t("recipes.totalCost")}</p>
-              <p className="font-bold text-lg text-foreground">{totalCost.toFixed(2)}</p>
+              <p className="tabular-nums font-bold text-lg text-foreground">{totalCost.toFixed(2)}</p>
               <p className="text-xs text-muted-foreground">PLN</p>
             </div>
-            <div className="bg-accent rounded-lg p-3 text-center">
+            <div className="bg-muted rounded-lg p-3 text-center">
               <p className="text-xs text-muted-foreground mb-1">{t("recipes.costPerKg")}</p>
-              <p className="font-bold text-lg text-secondary">{costPer1Kg.toFixed(2)}</p>
+              <p className="tabular-nums font-bold text-lg text-secondary">{costPer1Kg.toFixed(2)}</p>
               <p className="text-xs text-muted-foreground">PLN/kg</p>
             </div>
-            <div className="bg-accent rounded-lg p-3 text-center">
+            <div className="bg-muted rounded-lg p-3 text-center">
               <p className="text-xs text-muted-foreground mb-1">{t("recipes.totalWeight")}</p>
-              <p className="font-bold text-lg text-foreground">{(totalWeightKg * 1000).toFixed(0)}</p>
+              <p className="tabular-nums font-bold text-lg text-foreground">{(totalWeightKg * 1000).toFixed(0)}</p>
               <p className="text-xs text-muted-foreground">g</p>
             </div>
           </div>
@@ -133,7 +134,7 @@ function RecipePreviewSheet({
                 {recipe.recipeIngredients.map((ri, i) => {
                   const ingCost = Number(ri.ingredient.costPerUnit) * convertIngredientToKg(Number(ri.quantity), ri.unit, ri.ingredient);
                   return (
-                    <div key={i} className="flex items-center justify-between py-2 px-3 rounded-lg bg-accent/50 hover:bg-accent transition-colors">
+                    <div key={i} className="flex items-center justify-between py-2 px-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors">
                       <div className="flex-1 min-w-0">
                         <p className="font-medium text-sm truncate">{ri.ingredient.name}</p>
                         {ri.ingredient.supplier && (
@@ -141,8 +142,8 @@ function RecipePreviewSheet({
                         )}
                       </div>
                       <div className="text-right flex-shrink-0 ml-3">
-                        <p className="font-semibold text-sm">{formatQty(Number(ri.quantity), ri.unit)}</p>
-                        <p className="text-xs text-muted-foreground">{ingCost.toFixed(2)} PLN</p>
+                        <p className="tabular-nums font-medium text-sm">{formatQty(Number(ri.quantity), ri.unit)}</p>
+                        <p className="tabular-nums text-xs text-muted-foreground">{ingCost.toFixed(2)} PLN</p>
                       </div>
                     </div>
                   );
@@ -172,16 +173,16 @@ function RecipePreviewSheet({
                         : qty;
                   const subCost = childMetrics ? childMetrics.totalCost * fraction : 0;
                   return (
-                    <div key={sr.id} className="flex items-center justify-between py-2 px-3 rounded-lg bg-amber-50/70 border border-amber-200/70">
+                    <div key={sr.id} className="flex items-center justify-between py-2 px-3 rounded-lg bg-warning-soft/60 border border-warning/15">
                       <div className="flex-1 min-w-0">
                         <p className="font-medium text-sm truncate">{child?.name || sr.childRecipe?.name || "—"}</p>
                         <p className="text-xs text-muted-foreground">{isPl ? "Półprodukt" : "Sub-recipe"}</p>
                       </div>
                       <div className="text-right flex-shrink-0 ml-3">
-                        <p className="font-semibold text-sm">
+                        <p className="tabular-nums font-medium text-sm">
                           {formatQty(qty, unit === "portions" ? (isPl ? "porcje" : "portions") : unit)}
                         </p>
-                        <p className="text-xs text-muted-foreground">{subCost.toFixed(2)} PLN</p>
+                        <p className="tabular-nums text-xs text-muted-foreground">{subCost.toFixed(2)} PLN</p>
                       </div>
                     </div>
                   );
@@ -215,13 +216,13 @@ function RecipePreviewSheet({
           {allergens.length > 0 && (
             <div>
               <Separator className="mb-4" />
-              <h3 className="font-semibold text-base mb-3 flex items-center gap-2 text-destructive">
+              <h3 className="font-semibold text-base mb-3 flex items-center gap-2 text-allergen">
                 <AlertTriangle size={16} />
                 {t("recipe.allergens")}
               </h3>
               <div className="flex flex-wrap gap-2">
-                {allergens.map(a => (
-                  <Badge key={a} variant="destructive" className="text-xs">{a}</Badge>
+                {allergenLabels(allergens, t).map(a => (
+                  <Badge key={a} variant="allergen" className="text-xs">{a}</Badge>
                 ))}
               </div>
             </div>
@@ -239,7 +240,7 @@ function RecipePreviewSheet({
                   { label: t("recipes.fat"), val: recipe.fat ? `${recipe.fat}g` : null },
                   { label: t("recipes.carbs"), val: recipe.carbs ? `${recipe.carbs}g` : null },
                 ].map(({ label, val }) => val ? (
-                  <div key={label} className="bg-accent rounded-lg p-2">
+                  <div key={label} className="bg-muted rounded-lg p-2">
                     <p className="text-xs text-muted-foreground">{label}</p>
                     <p className="font-bold text-sm">{val}</p>
                   </div>
@@ -462,14 +463,14 @@ export default function Recipes() {
                               </div>
                               <div>
                                 <div className="text-muted-foreground text-xs">{t("recipes.costPerKg")}</div>
-                                <div className="mt-1 font-bold text-secondary">{costPer1Kg.toFixed(2)} PLN/kg</div>
+                                <div className="mt-1 tabular-nums font-bold text-secondary">{costPer1Kg.toFixed(2)} PLN/kg</div>
                               </div>
                             </div>
                             <div className="flex flex-wrap gap-1">
-                              {recipe.isVegan && <Badge variant="outline" className="text-xs text-green-700">{t("recipe.vegan")}</Badge>}
-                              {recipe.isGlutenFree && <Badge variant="outline" className="text-xs text-blue-700">{t("recipes.glutenFreeShort")}</Badge>}
-                              {recipe.isLactoseFree && <Badge variant="outline" className="text-xs text-purple-700">{t("recipes.lactoseFreeShort")}</Badge>}
-                              {allergens.slice(0, 2).map(a => <Badge key={a} variant="destructive" className="text-xs">{a}</Badge>)}
+                              {recipe.isVegan && <Badge variant="diet" className="text-xs">{t("recipe.vegan")}</Badge>}
+                              {recipe.isGlutenFree && <Badge variant="diet" className="text-xs">{t("recipes.glutenFreeShort")}</Badge>}
+                              {recipe.isLactoseFree && <Badge variant="diet" className="text-xs">{t("recipes.lactoseFreeShort")}</Badge>}
+                              {allergenLabels(allergens, t).slice(0, 2).map(a => <Badge key={a} variant="allergen" className="text-xs">{a}</Badge>)}
                             </div>
                             <RecipeScaleDialog recipe={recipe} trigger={
                               <Button
@@ -481,7 +482,7 @@ export default function Recipes() {
                                 {t("recipes.scale")}
                               </Button>
                             } />
-                            <div className="flex items-center gap-1.5 pt-2 border-t">
+                            <div className="flex items-center gap-1.5 pt-2 border-t border-border/80">
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -489,11 +490,11 @@ export default function Recipes() {
                                 onClick={() => setPreviewRecipe(recipe)}
                                 data-testid={`button-preview-recipe-mobile-${recipe.id}`}
                               >
-                                 <Eye size={14} className="mr-1" />{t("recipes.preview")}
+                                 <Eye size={14} />{t("recipes.preview")}
                               </Button>
                               <AddRecipeDialog recipe={recipe} mode="edit" trigger={
                                 <Button size="sm" variant="outline" className="flex-1 px-2" data-testid={`button-edit-recipe-mobile-${recipe.id}`}>
-                                   <Edit size={14} className="mr-1" />{t("recipes.edit")}
+                                   <Edit size={14} />{isPl ? "Edytuj" : "Edit"}
                                 </Button>
                               } />
                               <Button
@@ -569,7 +570,7 @@ export default function Recipes() {
                           <TableRow
                             key={recipe.id}
                             style={{ height: ROW_HEIGHT }}
-                            className="cursor-pointer hover:bg-accent/40 transition-colors"
+                            className="cursor-pointer hover:bg-muted/40 transition-colors"
                             data-testid={`recipe-row-${recipe.id}`}
                           >
                             <TableCell className="font-medium">
@@ -595,21 +596,21 @@ export default function Recipes() {
                               <span className="text-muted-foreground text-sm"> {t("recipes.ingredientsShort")}</span>
                             </TableCell>
                             <TableCell>
-                              <span className="font-bold text-secondary">{costPer1Kg.toFixed(2)} PLN/kg</span>
+                              <span className="tabular-nums font-bold text-secondary">{costPer1Kg.toFixed(2)} PLN/kg</span>
                             </TableCell>
                             <TableCell>
                               <div className="flex flex-wrap gap-1">
-                                {recipe.isVegan && <Badge variant="outline" className="text-xs text-green-700">{t("recipe.vegan")}</Badge>}
-                                {recipe.isGlutenFree && <Badge variant="outline" className="text-xs text-blue-700">{t("recipe.glutenFree")}</Badge>}
-                                {recipe.isLactoseFree && <Badge variant="outline" className="text-xs text-purple-700">{t("recipe.lactoseFree")}</Badge>}
+                                {recipe.isVegan && <Badge variant="diet" className="text-xs">{t("recipe.vegan")}</Badge>}
+                                {recipe.isGlutenFree && <Badge variant="diet" className="text-xs">{t("recipe.glutenFree")}</Badge>}
+                                {recipe.isLactoseFree && <Badge variant="diet" className="text-xs">{t("recipe.lactoseFree")}</Badge>}
                                 {!recipe.isVegan && !recipe.isGlutenFree && !recipe.isLactoseFree && <span className="text-muted-foreground text-sm">-</span>}
                               </div>
                             </TableCell>
                             <TableCell>
                               {allergens.length > 0 ? (
                                 <div className="flex flex-wrap gap-1 max-w-32">
-                                  {allergens.slice(0, 2).map(a => <Badge key={a} variant="destructive" className="text-xs">{a}</Badge>)}
-                                  {allergens.length > 2 && <Badge variant="destructive" className="text-xs">+{allergens.length - 2}</Badge>}
+                                  {allergenLabels(allergens, t).slice(0, 2).map(a => <Badge key={a} variant="allergen" className="text-xs">{a}</Badge>)}
+                                  {allergenLabels(allergens, t).length > 2 && <Badge variant="allergen" className="text-xs">+{allergenLabels(allergens, t).length - 2}</Badge>}
                                 </div>
                               ) : (
                                 <span className="text-muted-foreground text-sm">-</span>

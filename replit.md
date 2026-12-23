@@ -31,7 +31,7 @@ The app uses **session-based authentication** (express-session + connect-pg-simp
 ## System Architecture
 
 ### Frontend Architecture
-The client-side is built with **React 18** using modern TypeScript patterns and hooks-based state management. The UI leverages **shadcn/ui** components with **Radix UI** primitives for accessible, professional-grade interface elements. **TailwindCSS** provides utility-first styling with a custom design system featuring neutral base colors and primary green/secondary yellow accent colors.
+The client-side is built with **React 18** using modern TypeScript patterns and hooks-based state management. The UI leverages **shadcn/ui** components with **Radix UI** primitives for accessible, professional-grade interface elements. **TailwindCSS** provides utility-first styling with a custom design system featuring a chocolate-and-cream palette (tokens in `client/src/index.css`): Plus Jakarta Sans headings, Inter body, JetBrains Mono for numbers. `accent` is caramel for small highlights; use `muted` for hover/panel surfaces. Printed documents share styles from `shared/printTheme.ts`.
 
 **State Management**: Uses **TanStack Query (React Query)** for server state management, caching, and data synchronization. Auth state lives in `AuthContext` via `client/src/hooks/use-auth.tsx`. Local component state is managed with React hooks.
 

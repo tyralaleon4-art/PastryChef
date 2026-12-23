@@ -36,7 +36,7 @@ import {
 } from "@shared/schema";
 import { hasRecipeCycle } from "@shared/recipeMetrics";
 import { db } from "./db";
-import { eq, ilike, and, lt, desc, asc, sql, inArray } from "drizzle-orm";
+import { eq, ilike, and, lt, desc, asc, sql, inArray, type SQL } from "drizzle-orm";
 import { findSimilarIngredients, type IngredientSuggestion } from "@shared/ingredient-similarity";
 
 export interface IStorage {
@@ -947,105 +947,54 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getProductionPlans(userId: string, includeArchived: boolean = false): Promise<ProductionPlanWithDetails[]> {
-    const whereConditions: any[] = [eq(productionPlans.userId, userId)];
-    if (!includeArchived) whereConditions.push(eq(productionPlans.archived, false));
-    
-    const results = await db.query.productionPlans.findMany({
-      where: and(...whereConditions),
-      with: {
-        productionPlanRecipes: {
-          with: {
-            recipe: {
-              with: {
-                category: true,
-                recipeIngredients: { with: { ingredient: true } },
-                recipeSubrecipes: {
-                  with: {
-                    childRecipe: {
-                      with: {
-                        recipeIngredients: { with: { ingredient: true } }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      orderBy: desc(productionPlans.createdAt)
-    });
-
-    return results.map(plan => this.normalizePlan(plan));
+    return this.loadProductionPlans(and(
+      eq(productionPlans.userId, userId),
+      includeArchived ? undefined : eq(productionPlans.archived, false),
+    ));
   }
 
   async getArchivedProductionPlans(userId: string): Promise<ProductionPlanWithDetails[]> {
-    const results = await db.query.productionPlans.findMany({
-      where: and(eq(productionPlans.userId, userId), eq(productionPlans.archived, true)),
-      with: {
-        productionPlanRecipes: {
-          with: {
-            recipe: {
-              with: {
-                category: true,
-                recipeIngredients: { with: { ingredient: true } },
-                recipeSubrecipes: {
-                  with: {
-                    childRecipe: {
-                      with: {
-                        recipeIngredients: { with: { ingredient: true } }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      orderBy: desc(productionPlans.createdAt)
-    });
-
-    return results.map(plan => this.normalizePlan(plan));
+    return this.loadProductionPlans(and(eq(productionPlans.userId, userId), eq(productionPlans.archived, true)));
   }
 
   async getProductionPlan(id: string, userId: string): Promise<ProductionPlanWithDetails | undefined> {
-    const result = await db.query.productionPlans.findFirst({
-      where: and(eq(productionPlans.id, id), eq(productionPlans.userId, userId)),
-      with: {
-        productionPlanRecipes: {
-          with: {
-            recipe: {
-              with: {
-                category: true,
-                recipeIngredients: { with: { ingredient: true } },
-                recipeSubrecipes: {
-                  with: {
-                    childRecipe: {
-                      with: {
-                        recipeIngredients: { with: { ingredient: true } }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    });
-
-    return result ? this.normalizePlan(result) : undefined;
+    const [plan] = await this.loadProductionPlans(and(eq(productionPlans.id, id), eq(productionPlans.userId, userId)));
+    return plan;
   }
 
-  private normalizePlan(plan: any): ProductionPlanWithDetails {
-    return {
+  /**
+   * Recipes are loaded in a second query on purpose: nesting sub-recipes under
+   * plans makes Drizzle generate table aliases longer than PostgreSQL's 63
+   * characters, which get truncated, collide, and fail the whole query.
+   */
+  private async loadProductionPlans(where: SQL | undefined): Promise<ProductionPlanWithDetails[]> {
+    const plans = await db.query.productionPlans.findMany({
+      where,
+      with: { productionPlanRecipes: true },
+      orderBy: desc(productionPlans.createdAt),
+    });
+    const recipeIds = Array.from(new Set(plans.flatMap(plan => plan.productionPlanRecipes.map(pr => pr.recipeId))));
+    if (recipeIds.length === 0) return plans.map(plan => ({ ...plan, productionPlanRecipes: [] }));
+
+    const planRecipes = await db.query.recipes.findMany({
+      where: inArray(recipes.id, recipeIds),
+      with: {
+        category: true,
+        recipeIngredients: { with: { ingredient: true } },
+        recipeSubrecipes: {
+          with: { childRecipe: { with: { recipeIngredients: { with: { ingredient: true } } } } },
+        },
+      },
+    });
+    const recipesById = new Map(planRecipes.map(recipe => [recipe.id, this.normalizeRecipeWithDetails(recipe)]));
+
+    return plans.map(plan => ({
       ...plan,
-      productionPlanRecipes: plan.productionPlanRecipes.map((pr: any) => ({
+      productionPlanRecipes: plan.productionPlanRecipes.map(pr => ({
         ...this.normalizePlanRecipe(pr),
-        recipe: this.normalizeRecipeWithDetails(pr.recipe),
-      }))
-    };
+        recipe: recipesById.get(pr.recipeId)!,
+      })),
+    }));
   }
 
   async createProductionPlan(plan: InsertProductionPlan, userId: string): Promise<ProductionPlan> {

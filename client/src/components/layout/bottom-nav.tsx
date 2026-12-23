@@ -16,7 +16,7 @@ export default function BottomNav() {
   const tabs = isAdmin ? [...baseTabs, { name: t("nav.admin"), href: "/admin", icon: Shield }] : baseTabs;
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-sidebar border-t-2 border-sidebar-border safe-area-pb" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 bg-sidebar border-t border-sidebar-border safe-area-pb" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
       <div className="flex">
         {tabs.map((tab) => {
           const isActive = location === tab.href;
@@ -37,12 +37,12 @@ export default function BottomNav() {
                 size={isAdmin ? 19 : 21}
                 className={cn(
                   "mb-1 relative z-10 transition-colors",
-                  isActive ? "text-sidebar-primary" : "text-sidebar-foreground/40"
+                  isActive ? "text-sidebar-primary" : "text-sidebar-foreground/60"
                 )}
               />
               <span className={cn(
                 "leading-tight text-center relative z-10 font-medium tracking-tight",
-                isActive ? "text-sidebar-primary" : "text-sidebar-foreground/40"
+                isActive ? "text-sidebar-primary" : "text-sidebar-foreground/60"
               )}>
                 {tab.name}
               </span>

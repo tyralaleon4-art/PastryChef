@@ -424,7 +424,7 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add",
                 <p role="alert" className="text-sm text-destructive">{t("ingredientSimilarity.failed")}</p>
               )}
               {suggestions.length > 0 && (
-                <section className="rounded-md border border-amber-300 bg-amber-50 p-3 space-y-3" data-testid="ingredient-suggestions">
+                <section className="rounded-md border border-warning/20 bg-warning-soft p-3 space-y-3" data-testid="ingredient-suggestions">
                   <h3 className="font-medium">{t("ingredientSimilarity.title")}</h3>
                   <p className="text-sm">{t("ingredientSimilarity.description")}</p>
                   {suggestions.map(existing => (

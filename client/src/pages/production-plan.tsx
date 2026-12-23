@@ -614,7 +614,7 @@ export default function ProductionPlan() {
                                       {planRecipe.recipe.name}
                                     </h4>
                                     <p className="text-sm text-muted-foreground">
-                                       {t("targetWeight")}: {planRecipe.targetWeight} {planRecipe.targetUnit}
+                                       {t("targetWeight")}: <span className="tabular-nums">{planRecipe.targetWeight} {planRecipe.targetUnit}</span>
                                     </p>
                                   </div>
                                 </div>
@@ -693,7 +693,7 @@ export default function ProductionPlan() {
                                       {ingredient.ingredientName}
                                     </h4>
                                     <p className="text-sm text-muted-foreground">
-                                       {t("total")} <strong>{formatShoppingAmount(ingredient.totalQuantity, ingredient.unit)}</strong>
+                                       {t("total")} <strong className="tabular-nums font-medium text-foreground">{formatShoppingAmount(ingredient.totalQuantity, ingredient.unit)}</strong>
                                     </p>
                                   </div>
                                 </div>
@@ -702,7 +702,7 @@ export default function ProductionPlan() {
                                  <p className="text-xs text-muted-foreground mb-1">{t("recipeDetails")}</p>
                                 {ingredient.recipes.map((recipeDetail, index) => (
                                   <p key={index} className="text-xs text-muted-foreground">
-                                    • {recipeDetail.recipeName}: {recipeDetail.quantity.toFixed(2)} {ingredient.unit}
+                                    • {recipeDetail.recipeName}: <span className="tabular-nums">{recipeDetail.quantity.toFixed(2)} {ingredient.unit}</span>
                                   </p>
                                 ))}
                               </div>
@@ -820,7 +820,7 @@ export default function ProductionPlan() {
                           <div className="font-medium">
                             {recipeIngredient.ingredient.name}
                           </div>
-                          <div className="text-sm text-muted-foreground">
+                          <div className="tabular-nums text-sm text-muted-foreground">
                             {scaledQuantity.toFixed(2)} {recipeIngredient.unit}
                           </div>
                         </div>

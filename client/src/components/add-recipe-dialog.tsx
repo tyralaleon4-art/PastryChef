@@ -10,6 +10,7 @@ import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Trash2, Calculator, Layers } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { allergenLabels } from "@/lib/allergens";
 import { useI18n } from "@/i18n";
 import RecipeCategoryDialog from "./recipe-category-dialog";
 import { calculateRecipeMetrics, convertIngredientToKg } from "@shared/recipeMetrics";
@@ -592,7 +593,7 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
                     </Select>
                   </div>
                   {recipeDetail && recipeDetail.percentage > 0 && (
-                    <div className="w-16 text-sm font-medium text-primary text-center">
+                    <div className="w-16 tabular-nums text-sm font-medium text-secondary text-right">
                       {recipeDetail.percentage.toFixed(1)}%
                     </div>
                   )}
@@ -693,7 +694,7 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
                     </Select>
                   </div>
                   {detail && detail.percentage > 0 && (
-                    <div className="w-16 text-sm font-medium text-primary text-center">
+                    <div className="w-16 tabular-nums text-sm font-medium text-secondary text-right">
                       {detail.percentage.toFixed(1)}%
                     </div>
                   )}
@@ -747,9 +748,9 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
                         {detail.name}
                       </span>
                       <div className="flex items-center space-x-3">
-                        <span>{detail.quantity} {formatSubUnit(detail.unit)}</span>
-                        <span className="text-primary font-medium">{detail.percentage.toFixed(1)}%</span>
-                        <span className="text-muted-foreground">{detail.cost.toFixed(2)} PLN</span>
+                        <span className="tabular-nums">{detail.quantity} {formatSubUnit(detail.unit)}</span>
+                        <span className="tabular-nums text-secondary font-medium">{detail.percentage.toFixed(1)}%</span>
+                        <span className="tabular-nums text-muted-foreground">{detail.cost.toFixed(2)} PLN</span>
                       </div>
                     </div>
                   ))}
@@ -761,9 +762,9 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
               <div className="mb-3">
                 <Label className="text-sm font-medium">{t("recipeForm.detectedAllergens")}</Label>
                 <div className="flex flex-wrap gap-1 mt-1">
-                  {detectedAllergens.map((allergen) => (
-                    <Badge key={allergen} variant="secondary" className="text-xs">
-                      {t(`allergens.${allergen}`)}
+                  {allergenLabels(detectedAllergens, t).map((allergen) => (
+                    <Badge key={allergen} variant="allergen" className="text-xs">
+                      {allergen}
                     </Badge>
                   ))}
                 </div>
@@ -771,13 +772,13 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
             )}
 
             <div className="flex space-x-4 text-sm">
-              <span className={isVeganCompatible ? "text-green-600" : "text-muted-foreground"}>
+              <span className={isVeganCompatible ? "text-success" : "text-muted-foreground"}>
                 {isVeganCompatible ? "✓" : "✗"} {t("recipe.vegan")}
               </span>
-              <span className={isGlutenFreeCompatible ? "text-green-600" : "text-muted-foreground"}>
+              <span className={isGlutenFreeCompatible ? "text-success" : "text-muted-foreground"}>
                 {isGlutenFreeCompatible ? "✓" : "✗"} {t("recipe.glutenFree")}
               </span>
-              <span className={isLactoseFreeCompatible ? "text-green-600" : "text-muted-foreground"}>
+              <span className={isLactoseFreeCompatible ? "text-success" : "text-muted-foreground"}>
                 {isLactoseFreeCompatible ? "✓" : "✗"} {t("recipe.lactoseFree")}
               </span>
             </div>

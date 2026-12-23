@@ -50,10 +50,10 @@ export default function MobileNav() {
         <SheetDescription className="sr-only">{t("nav.dashboard")}</SheetDescription>
         <div className="p-5 border-b border-sidebar-border flex-shrink-0">
           <div className="flex items-center gap-3" data-testid="mobile-app-title">
-            <img src="/logo-art-de-sucre.png" alt="Art de Sucre" className="w-9 h-9 object-cover rounded-lg bg-sidebar-accent" />
+            <img src="/logo-pastry-pro-dark.png" alt="" className="w-12 h-12 rounded-lg object-cover flex-shrink-0" />
             <div>
-              <p className="ads-logo-text text-sm font-bold text-sidebar-foreground tracking-widest uppercase leading-tight">{BRANDING.productName}</p>
-              <p className="text-[10px] text-sidebar-primary tracking-wider font-medium">by {BRANDING.creatorName}</p>
+              <p className="font-heading text-base font-bold text-sidebar-foreground tracking-tight leading-tight">{BRANDING.productName}</p>
+              <p className="text-xs text-sidebar-foreground/60">by {BRANDING.creatorName}</p>
             </div>
           </div>
         </div>
@@ -92,7 +92,7 @@ export default function MobileNav() {
                       "flex items-center px-3 py-2.5 text-sm font-medium rounded-lg transition-colors w-full",
                       location === "/admin"
                         ? "bg-sidebar-primary text-sidebar-primary-foreground"
-                        : "text-sidebar-primary/80 hover:bg-sidebar-accent hover:text-sidebar-primary"
+                        : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground"
                     )}
                     data-testid="mobile-nav-admin"
                   >
@@ -120,7 +120,7 @@ export default function MobileNav() {
                   </Avatar>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium truncate text-sidebar-foreground">{user.displayName || user.username}</p>
-                    <p className="text-xs text-sidebar-foreground/50">{isAdmin ? t("role.admin") : t("role.employee")}</p>
+                    <p className="text-xs text-sidebar-foreground/60">{isAdmin ? t("role.admin") : t("role.employee")}</p>
                   </div>
                   <Settings size={14} className="text-sidebar-foreground/40 flex-shrink-0" />
                 </div>
@@ -129,7 +129,7 @@ export default function MobileNav() {
             <Button
               variant="ghost"
               size="sm"
-              className="w-full justify-start text-sidebar-foreground/50 hover:text-destructive hover:bg-sidebar-accent text-sm"
+              className="w-full justify-start text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent text-sm"
               onClick={() => { logout(); setOpen(false); }}
             >
               <LogOut size={15} className="mr-2" />

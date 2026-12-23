@@ -37,10 +37,10 @@ export default function Sidebar() {
     <aside className="hidden md:flex flex-col sidebar-nav bg-sidebar border-r border-sidebar-border w-64 flex-shrink-0 overflow-y-auto" data-testid="sidebar">
       <div className="p-6 border-b border-sidebar-border">
         <div className="flex items-center gap-3" data-testid="app-title">
-          <img src="/logo-art-de-sucre.png" alt="Art de Sucre" className="w-10 h-10 object-cover rounded-lg bg-sidebar-accent" />
+          <img src="/logo-pastry-pro-dark.png" alt="" className="w-12 h-12 rounded-lg object-cover flex-shrink-0" />
           <div>
-            <p className="ads-logo-text text-sm font-bold text-sidebar-foreground tracking-widest uppercase leading-tight">{BRANDING.productName}</p>
-            <p className="text-[10px] text-sidebar-primary tracking-wider font-medium">by {BRANDING.creatorName}</p>
+            <p className="font-heading text-base font-bold text-sidebar-foreground tracking-tight leading-tight">{BRANDING.productName}</p>
+            <p className="text-xs text-sidebar-foreground/60">by {BRANDING.creatorName}</p>
           </div>
         </div>
       </div>
@@ -69,7 +69,7 @@ export default function Sidebar() {
                 "flex items-center px-4 py-2.5 text-sm font-medium rounded-lg transition-colors",
                 location === "/admin"
                   ? "bg-sidebar-primary text-sidebar-primary-foreground"
-                  : "text-sidebar-primary/80 hover:bg-sidebar-accent hover:text-sidebar-primary"
+                  : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground"
               )} data-testid="nav-admin">
                 <Shield className="w-4 h-4 mr-3" />
                 {t("nav.users")}
@@ -95,7 +95,7 @@ export default function Sidebar() {
               </Avatar>
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-medium truncate text-sidebar-foreground">{user.displayName || user.username}</p>
-                <p className="text-xs text-sidebar-foreground/50 truncate">
+                <p className="text-xs text-sidebar-foreground/60 truncate">
                   {isAdmin ? t("role.admin") : t("role.employee")}
                 </p>
               </div>
@@ -105,7 +105,7 @@ export default function Sidebar() {
           <Button
             variant="ghost"
             size="sm"
-            className="w-full justify-start text-sidebar-foreground/50 hover:text-destructive hover:bg-sidebar-accent"
+            className="w-full justify-start text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent"
             onClick={logout}
           >
             <LogOut size={15} className="mr-2" />

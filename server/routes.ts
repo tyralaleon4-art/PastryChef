@@ -5,6 +5,7 @@ import { registerChatRoutes } from "./replit_integrations/chat";
 import { registerAIRoutes } from "./ai-routes";
 import { requireAuth, requireAdmin, hashPassword, verifyPassword } from "./auth";
 import { loginRateLimiter } from "./rate-limit";
+import { renderProductionPlanPrint } from "./production-plan-print";
 import { 
   insertCategorySchema, 
   insertIngredientCategorySchema,
@@ -841,169 +842,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { id } = req.params;
       const plan = await storage.getProductionPlan(id, req.session.userId!);
       if (!plan) return res.status(404).json({ message: "Production plan not found" });
-      const user = await storage.getUser(req.session.userId!);
-      const language = user?.language === "en" ? "en" : "pl";
-      const t = language === "en"
-        ? { back: "← Back to app", print: "🖨️ Print / Save as PDF", generated: "Generated", recipes: "Recipes", ingredients: "Ingredients", ingredient: "Ingredient", quantity: "Quantity", unit: "Unit", instructions: "Instructions:", target: "Target", scale: "Scale", shopping: "Shopping list — total ingredients", total: "Total", footer: "Production plan generated automatically", iosTitle: "📱 How to save a PDF on iPhone:", iosShare: "Tap Share (the square with an upward arrow ↑) at the bottom of Safari", iosPrint: "Scroll down and select Print", iosPreview: "On the preview screen, spread two fingers on the thumbnail to enlarge it", iosShareAgain: "When the PDF opens, tap Share again", iosSave: "Select Save to Files, choose a folder, and tap Save" }
-        : { back: "← Wróć do aplikacji", print: "🖨️ Drukuj / Zapisz jako PDF", generated: "Wygenerowano", recipes: "Przepisy", ingredients: "Składniki", ingredient: "Składnik", quantity: "Ilość", unit: "Jed.", instructions: "Instrukcje:", target: "Cel", scale: "Skala", shopping: "Lista zakupów — suma składników", total: "Łącznie", footer: "Plan produkcji wygenerowany automatycznie", iosTitle: "📱 Jak zapisać PDF na iPhonie:", iosShare: "Dotknij Udostępnij (kwadrat ze strzałką ↑) na dole ekranu Safari", iosPrint: "Przewiń w dół i wybierz Drukuj", iosPreview: "Na ekranie podglądu rozsuń dwa palce na miniaturce, aby ją powiększyć", iosShareAgain: "Gdy otworzy się PDF, ponownie dotknij Udostępnij", iosSave: "Wybierz Zapisz do Plików, wybierz folder i dotknij Zapisz" };
-      const escapeHtml = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]!));
-
-      const locale = language === "en" ? "en-US" : "pl-PL";
-      const currentDate = new Date().toLocaleDateString(locale);
-      const currentTime = new Date().toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-
-      const convertToGrams = (quantity: number, unit: string): number => {
-        switch (unit) {
-          case 'g': return quantity;
-          case 'kg': return quantity * 1000;
-          case 'ml': return quantity;
-          case 'l': return quantity * 1000;
-          case 'pcs': case 'szt': return quantity * 100;
-          default: return quantity;
-        }
-      };
-
-      const ingredientMap = new Map<string, { name: string; totalQuantity: number; unit: string; recipes: string[] }>();
-
-      const recipeSections = plan.productionPlanRecipes.map((planRecipe: any, index: number) => {
-        const recipe = planRecipe.recipe;
-        const targetGrams = planRecipe.targetUnit === "kg"
-          ? Number(planRecipe.targetWeight) * 1000
-          : Number(planRecipe.targetWeight);
-        const originalWeight = recipe.recipeIngredients.reduce((sum: number, ri: any) =>
-          sum + convertToGrams(Number(ri.quantity), ri.unit), 0);
-        const scaleFactor = originalWeight > 0 ? targetGrams / originalWeight : 1;
-
-        const ingredientRows = recipe.recipeIngredients.map((ri: any) => {
-          const scaled = (Number(ri.quantity) * scaleFactor).toFixed(1);
-          const key = ri.ingredientId;
-          if (ingredientMap.has(key)) {
-            const existing = ingredientMap.get(key)!;
-            existing.totalQuantity += Number(ri.quantity) * scaleFactor;
-            if (!existing.recipes.includes(recipe.name)) existing.recipes.push(recipe.name);
-          } else {
-            ingredientMap.set(key, {
-              name: ri.ingredient.name,
-              totalQuantity: Number(ri.quantity) * scaleFactor,
-              unit: ri.unit,
-              recipes: [recipe.name]
-            });
-          }
-          return `<tr><td>${escapeHtml(ri.ingredient.name)}</td><td style="text-align:right;font-weight:bold">${scaled}</td><td>${escapeHtml(ri.unit)}</td></tr>`;
-        }).join('');
-
-        const instructionRows = (recipe.instructions || []).map((instr: string, i: number) =>
-          `<li>${escapeHtml(instr)}</li>`).join('');
-
-        return `
-          <div class="recipe-card">
-            <div class="recipe-header">
-              <div class="recipe-name">${index + 1}. ${escapeHtml(recipe.name)}</div>
-              <div class="recipe-meta">${t.target}: ${escapeHtml(planRecipe.targetWeight)} ${escapeHtml(planRecipe.targetUnit)} &nbsp;|&nbsp; ${t.scale}: ${scaleFactor.toFixed(2)}x</div>
-            </div>
-            <table class="ing-table">
-              <thead><tr><th style="width:50%">${t.ingredient}</th><th style="width:25%">${t.quantity}</th><th style="width:25%">${t.unit}</th></tr></thead>
-              <tbody>${ingredientRows}</tbody>
-            </table>
-            ${instructionRows ? `<div class="instructions"><strong>${t.instructions}</strong><ol>${instructionRows}</ol></div>` : ''}
-          </div>`;
-      }).join('');
-
-      const shoppingRows = Array.from(ingredientMap.values()).map(ing =>
-        `<tr><td>${escapeHtml(ing.name)}</td><td style="text-align:right;font-weight:bold">${ing.totalQuantity.toFixed(1)} ${escapeHtml(ing.unit)}</td><td style="font-size:10px;color:#666">${ing.recipes.map(escapeHtml).join(', ')}</td></tr>`
-      ).join('');
-
-      const html = `<!DOCTYPE html>
-<html lang="${language}">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${t.recipes} - ${escapeHtml(plan.name)}</title>
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: Arial, sans-serif; font-size: 11px; color: #000; background: #fff; padding: 10mm; }
-  @media print {
-    body { padding: 0; }
-    .no-print { display: none !important; }
-    .recipe-card { page-break-inside: avoid; }
-  }
-  h1 { font-size: 22px; font-weight: bold; margin-bottom: 4px; }
-  .subtitle { font-size: 12px; color: #666; margin-bottom: 4px; }
-  .date-info { font-size: 10px; color: #999; margin-bottom: 16px; }
-  .summary { display: flex; gap: 24px; background: #f4f4f4; padding: 12px 16px; border-radius: 6px; margin-bottom: 20px; }
-  .summary-item { text-align: center; }
-  .summary-value { font-size: 22px; font-weight: bold; }
-  .summary-label { font-size: 10px; color: #666; }
-  h2 { font-size: 14px; font-weight: bold; border-bottom: 2px solid #333; padding-bottom: 4px; margin: 20px 0 12px; }
-  .recipe-card { background: #f8f8f8; border: 1px solid #ddd; border-radius: 6px; padding: 12px; margin-bottom: 12px; }
-  .recipe-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #ddd; }
-  .recipe-name { font-size: 13px; font-weight: bold; }
-  .recipe-meta { font-size: 10px; color: #666; text-align: right; }
-  .ing-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 10px; }
-  .ing-table th { background: #e0e0e0; padding: 5px 8px; text-align: left; border: 1px solid #ccc; }
-  .ing-table td { padding: 4px 8px; border: 1px solid #ddd; background: #fff; }
-  .instructions { font-size: 10px; margin-top: 8px; }
-  .instructions ol { padding-left: 18px; margin-top: 4px; }
-  .instructions li { margin-bottom: 3px; }
-  .shopping { background: #f0f7f0; border: 2px solid #4a7c4a; border-radius: 8px; padding: 16px; margin-top: 20px; }
-  .shopping-title { font-size: 16px; font-weight: bold; color: #2d5a2d; margin-bottom: 12px; text-align: center; }
-  .shop-table { width: 100%; border-collapse: collapse; font-size: 11px; }
-  .shop-table th { background: #4a7c4a; color: #fff; padding: 7px 8px; text-align: left; }
-  .shop-table td { padding: 5px 8px; border-bottom: 1px solid #ccc; background: #fff; }
-  .shop-table tr:nth-child(even) td { background: #f5f5f5; }
-  .footer { margin-top: 24px; text-align: center; font-size: 9px; color: #aaa; border-top: 1px solid #eee; padding-top: 10px; }
-  .back-btn { display: inline-block; margin: 0 auto 10px; padding: 10px 20px; background: #fff; color: #333; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  .back-btn:active { background: #f0f0f0; }
-  .print-btn { display: block; width: 100%; max-width: 320px; margin: 8px auto 12px; padding: 16px 28px; background: #16a34a; color: #fff; border: none; border-radius: 10px; font-size: 17px; font-weight: bold; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  .print-btn:active { background: #15803d; }
-  .ios-hint { background: #fffbeb; border: 1px solid #f59e0b; border-radius: 8px; padding: 12px 16px; margin: 0 auto 16px; max-width: 480px; font-size: 13px; color: #78350f; line-height: 1.6; }
-  .ios-hint b { display: block; margin-bottom: 4px; font-size: 14px; }
-  .ios-hint ol { padding-left: 20px; margin-top: 4px; }
-  .ios-hint li { margin-bottom: 2px; }
-</style>
-</head>
-<body>
-<div class="no-print" style="padding:16px 0;text-align:center">
-  <button class="back-btn" onclick="window.history.back()">${t.back}</button>
-  <button class="print-btn" onclick="window.print()">${t.print}</button>
-  <div class="ios-hint" id="ios-hint" style="display:none">
-    <b>${t.iosTitle}</b>
-    <ol>
-      <li>${t.iosShare}</li>
-      <li>${t.iosPrint}</li>
-      <li>${t.iosPreview}</li>
-      <li>${t.iosShareAgain}</li>
-      <li>${t.iosSave}</li>
-    </ol>
-  </div>
-</div>
-<script>
-  var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-  if (isIOS) {
-    document.getElementById('ios-hint').style.display = 'block';
-  } else {
-    window.onload = function() { window.print(); };
-  }
-</script>
-<h1>${escapeHtml(plan.name)}</h1>
-${plan.description ? `<div class="subtitle">${escapeHtml(plan.description)}</div>` : ''}
-<div class="date-info">${t.generated}: ${currentDate} ${currentTime}</div>
-<div class="summary">
-  <div class="summary-item"><div class="summary-value">${plan.productionPlanRecipes.length}</div><div class="summary-label">${t.recipes}</div></div>
-  <div class="summary-item"><div class="summary-value">${ingredientMap.size}</div><div class="summary-label">${t.ingredients}</div></div>
-</div>
-<h2>${t.recipes} (${plan.productionPlanRecipes.length})</h2>
-${recipeSections}
-<div class="shopping">
-  <div class="shopping-title">${t.shopping}</div>
-  <table class="shop-table">
-    <thead><tr><th style="width:40%">${t.ingredient}</th><th style="width:25%">${t.total}</th><th style="width:35%">${t.recipes}</th></tr></thead>
-    <tbody>${shoppingRows}</tbody>
-  </table>
-</div>
-<div class="footer">Pastry Pro | by Leon Tyrała — ${t.footer}</div>
-</body>
-</html>`;
+      const [user, recipes] = await Promise.all([
+        storage.getUser(req.session.userId!),
+        storage.getRecipes(req.session.userId!),
+      ]);
+      const html = renderProductionPlanPrint(
+        plan,
+        new Map(recipes.map((recipe) => [recipe.id, recipe])),
+        user?.language === "en" ? "en" : "pl",
+      );
 
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.send(html);

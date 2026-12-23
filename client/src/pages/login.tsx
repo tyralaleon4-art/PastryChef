@@ -4,7 +4,7 @@ import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 import { useI18n } from "@/i18n";
@@ -44,26 +44,18 @@ export default function Login() {
     <div className="min-h-screen flex items-center justify-center login-bg p-4">
       <div className="w-full max-w-md">
 
-        {/* Brand Header */}
-        <div className="text-center mb-8">
-          <img
-            src="/logo-art-de-sucre.png"
-            alt="Art de Sucre by Leon Tyrała"
-            className="mx-auto h-40 w-40 rounded-2xl object-cover shadow-sm"
-          />
-          <p className="text-secondary text-xs tracking-[0.3em] uppercase font-medium mt-4">{BRANDING.productName}</p>
-          <p className="text-muted-foreground text-sm mt-4 leading-relaxed">
-            {t("login.tagline")}
-          </p>
-        </div>
-
-        <Card className="border border-border/80 shadow-lg bg-white">
-          <div className="h-1 rounded-t-lg bg-gradient-to-r from-secondary/80 via-secondary to-secondary/60" />
-          <CardHeader className="pb-4">
-            <CardTitle className="text-xl text-foreground">{t("login.welcome")}</CardTitle>
-            <CardDescription>{t("login.continue")}</CardDescription>
+        <Card className="shadow-sm">
+          <CardHeader className="items-center text-center space-y-0 px-6 pt-10 pb-7 sm:px-10">
+            <img
+              src="/logo-pastry-pro-dark.png"
+              alt=""
+              className="h-24 w-24 rounded-2xl object-cover"
+            />
+            <h1 className="pt-5 text-2xl font-bold text-foreground">{BRANDING.productName}</h1>
+            <p className="text-sm text-muted-foreground">by {BRANDING.creatorName}</p>
+            <CardDescription className="pt-4">{t("login.continue")}</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-6 pb-10 sm:px-10">
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="login-username" className="text-foreground/80 font-medium">{t("login.username")}</Label>
@@ -96,7 +88,7 @@ export default function Login() {
               </div>
               <Button
                 type="submit"
-                className="w-full h-12 text-base font-semibold mt-2 bg-primary hover:bg-primary/90 text-primary-foreground"
+                className="w-full h-12 text-base font-semibold mt-2"
                 disabled={isLoading}
               >
                 {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{t("login.loggingIn")}</> : t("login.signIn")}

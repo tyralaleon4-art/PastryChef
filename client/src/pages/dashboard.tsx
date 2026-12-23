@@ -50,7 +50,7 @@ export default function Dashboard() {
               }
             />
             <Link href="/production-plan">
-              <Button variant="outline" className="gap-2 bg-white border-border hover:bg-accent" data-testid="quick-action-new-plan">
+              <Button variant="outline" className="gap-2 bg-card border-border/80 hover:bg-muted" data-testid="quick-action-new-plan">
                 <ClipboardList size={16} className="text-secondary" />
                 {isPl ? "+ Nowy plan produkcji" : "+ New production plan"}
               </Button>
@@ -58,7 +58,7 @@ export default function Dashboard() {
             <RecipeScaleDialog
               defaultMode="pan"
               trigger={
-                <Button variant="outline" className="gap-2 bg-white border-border hover:bg-accent" data-testid="quick-action-scale-pan">
+                <Button variant="outline" className="gap-2 bg-card border-border/80 hover:bg-muted" data-testid="quick-action-scale-pan">
                   <Calculator size={16} className="text-secondary" />
                   {isPl ? "Przelicz rant / przepis" : "Scale pan / recipe"}
                 </Button>
@@ -68,46 +68,43 @@ export default function Dashboard() {
 
           {/* Stats Overview */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
-            <Card className="bg-white border-border shadow-sm overflow-hidden" data-testid="stat-total-recipes">
-              <div className="h-1 bg-primary" />
+            <Card className="bg-card border-border/80 shadow-sm overflow-hidden" data-testid="stat-total-recipes">
               <CardContent className="p-4 md:p-5">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t("nav.recipes")}</p>
-                    <p className="text-3xl font-bold text-foreground mt-1">{stats?.totalRecipes ?? "—"}</p>
+                    <p className="tabular-nums text-3xl font-medium text-foreground mt-1">{stats?.totalRecipes ?? "—"}</p>
                   </div>
-                  <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center">
-                    <BookOpen className="text-primary" size={18} />
+                  <div className="w-10 h-10 bg-accent/10 rounded-xl flex items-center justify-center">
+                    <BookOpen className="text-accent" size={18} />
                   </div>
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="bg-white border-border shadow-sm overflow-hidden" data-testid="stat-active-ingredients">
-              <div className="h-1 bg-secondary" />
+            <Card className="bg-card border-border/80 shadow-sm overflow-hidden" data-testid="stat-active-ingredients">
               <CardContent className="p-4 md:p-5">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t("nav.ingredients")}</p>
-                    <p className="text-3xl font-bold text-foreground mt-1">{stats?.activeIngredients ?? "—"}</p>
+                    <p className="tabular-nums text-3xl font-medium text-foreground mt-1">{stats?.activeIngredients ?? "—"}</p>
                   </div>
-                  <div className="w-10 h-10 bg-secondary/10 rounded-xl flex items-center justify-center">
-                    <Sprout className="text-secondary" size={18} />
+                  <div className="w-10 h-10 bg-accent/10 rounded-xl flex items-center justify-center">
+                    <Sprout className="text-accent" size={18} />
                   </div>
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="bg-white border-border shadow-sm overflow-hidden" data-testid="stat-categories">
-              <div className="h-1 bg-blue-400" />
+            <Card className="bg-card border-border/80 shadow-sm overflow-hidden" data-testid="stat-categories">
               <CardContent className="p-4 md:p-5">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t("dashboard.categories")}</p>
-                    <p className="text-3xl font-bold text-foreground mt-1">{stats?.totalCategories ?? "—"}</p>
+                    <p className="tabular-nums text-3xl font-medium text-foreground mt-1">{stats?.totalCategories ?? "—"}</p>
                   </div>
-                  <div className="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center">
-                    <Package className="text-blue-500" size={18} />
+                  <div className="w-10 h-10 bg-accent/10 rounded-xl flex items-center justify-center">
+                    <Package className="text-accent" size={18} />
                   </div>
                 </div>
               </CardContent>
@@ -115,9 +112,9 @@ export default function Dashboard() {
           </div>
 
           {/* Single Recent Recipes Section */}
-          <Card className="bg-white border-border shadow-sm" data-testid="recent-recipes">
+          <Card className="bg-card border-border/80 shadow-sm" data-testid="recent-recipes">
             <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-              <h3 className="font-semibold text-foreground" style={{ fontFamily: 'var(--font-heading)' }}>
+              <h3 className="font-semibold text-foreground">
                 {t("dashboard.recentRecipes")}
               </h3>
               <Link href="/recipes">

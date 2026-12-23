@@ -69,7 +69,7 @@ export const plProduction: Record<string, TranslationValue> = {
   "scaling": "Skalowanie:",
   "ingredient": "Składnik",
   "quantity": "Ilość",
-  "shoppingList": "📦 Lista zakupów - suma składników",
+  "shoppingList": "Lista zakupów — suma składników",
   "usedInRecipes": "Używane w przepisach",
   "printFooter": "System zarządzania recepturami | Plan produkcji wygenerowany automatycznie",
 };
@@ -143,7 +143,7 @@ export const enProduction: Record<string, TranslationValue> = {
   "scaling": "Scaling:",
   "ingredient": "Ingredient",
   "quantity": "Quantity",
-  "shoppingList": "📦 Shopping list - total ingredients",
+  "shoppingList": "Shopping list — total ingredients",
   "usedInRecipes": "Used in recipes",
   "printFooter": "Recipe management system | Production plan generated automatically",
 };
