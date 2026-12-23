@@ -34,6 +34,7 @@ import {
   type IngredientWithStock,
   type ProductionPlanWithDetails
 } from "@shared/schema";
+import { recipeNutrition } from "@shared/recipeNutrition";
 import { hasRecipeCycle } from "@shared/recipeMetrics";
 import { db } from "./db";
 import { eq, ilike, and, lt, desc, asc, sql, inArray, type SQL } from "drizzle-orm";
@@ -426,6 +427,25 @@ export class DatabaseStorage implements IStorage {
     return results.map(r => this.normalizeRecipeWithDetails(r));
   }
 
+  async getRecipeNutrition(id: string, userId: string) {
+    // UNION visits each owned recipe once, including shared dependencies and legacy cycles.
+    const graph = await db.query.recipes.findMany({
+      where: inArray(recipes.id, sql`(
+        WITH RECURSIVE parts(id) AS (
+          SELECT r.id FROM recipes r WHERE r.id = ${id} AND r.user_id = ${userId}
+          UNION
+          SELECT child.id FROM parts
+          JOIN recipe_subrecipes link ON link.parent_recipe_id = parts.id
+          JOIN recipes child ON child.id = link.child_recipe_id AND child.user_id = ${userId}
+        ) SELECT id FROM parts
+      )`),
+      columns: { id: true, totalYieldGrams: true },
+      with: { recipeIngredients: { with: { ingredient: true } }, recipeSubrecipes: true },
+    });
+    if (!graph.length) return undefined;
+    return recipeNutrition(id, new Map(graph.map(r => [r.id, r])));
+  }
+
   async getRecipe(id: string, userId: string): Promise<RecipeWithDetails | undefined> {
     const result = await db.query.recipes.findFirst({
       where: and(eq(recipes.id, id), eq(recipes.userId, userId)),
@@ -743,13 +763,16 @@ export class DatabaseStorage implements IStorage {
         where: and(eq(recipes.userId, sourceUserId), eq(recipes.isActive, true)),
         with: {
           category: true,
-          recipeIngredients: { with: { ingredient: { with: { category: true } } } },
+          recipeIngredients: true,
+          recipeSubrecipes: true,
         },
         orderBy: asc(recipes.createdAt),
       });
-      const targetRecipes = await tx.select({ name: recipes.name }).from(recipes)
+      const targetRecipes = await tx.select({ id: recipes.id, name: recipes.name }).from(recipes)
         .where(and(eq(recipes.userId, targetUserId), eq(recipes.isActive, true)));
-      const targetRecipeNames = new Set<string>(targetRecipes.map((recipe: { name: string }) => recipe.name.toLocaleLowerCase()));
+      const targetByName = new Map(targetRecipes.map(r => [r.name.toLocaleLowerCase(), r.id]));
+      const targetIds = new Map<string, string>();
+      const created = new Set<string>();
 
       const targetRecipeCategories = await tx.select().from(categories).where(eq(categories.userId, targetUserId));
       const recipeCategoryBySignature = new Map<string, string>(targetRecipeCategories.map((category: Category) => [
@@ -774,7 +797,9 @@ export class DatabaseStorage implements IStorage {
 
       for (const sourceRecipe of sourceRecipes) {
         const targetName = sourceRecipe.name;
-        if (targetRecipeNames.has(targetName.toLocaleLowerCase())) {
+        const existing = targetByName.get(targetName.toLocaleLowerCase());
+        if (existing) {
+          targetIds.set(sourceRecipe.id, existing);
           skipped++;
           continue;
         }
@@ -829,10 +854,27 @@ export class DatabaseStorage implements IStorage {
         if (copiedRecipeIngredients.length) {
           await tx.insert(recipeIngredients).values(copiedRecipeIngredients);
         }
-        targetRecipeNames.add(targetName.toLocaleLowerCase());
+        targetByName.set(targetName.toLocaleLowerCase(), createdRecipe.id);
+        targetIds.set(sourceRecipe.id, createdRecipe.id);
+        created.add(sourceRecipe.id);
         imported++;
       }
 
+      // Only new parents receive links; never rewrite a skipped target recipe.
+      const links: RecipeSubrecipe[] = sourceRecipes.flatMap(r => created.has(r.id) ? r.recipeSubrecipes : []);
+      const mapped = links.map(({ parentRecipeId, childRecipeId, quantity, unit }) => {
+        const parent = targetIds.get(parentRecipeId);
+        const child = targetIds.get(childRecipeId);
+        if (!parent || !child) throw new Error("Missing subrecipe in import");
+        return { parentRecipeId: parent, childRecipeId: child, quantity, unit };
+      });
+      // Pre-existing parents cannot reference newly generated IDs.
+      for (const link of mapped) {
+        if (hasRecipeCycle(link.parentRecipeId, [link.childRecipeId], mapped)) {
+          throw new Error("Recipe cycle detected");
+        }
+      }
+      if (mapped.length) await tx.insert(recipeSubrecipes).values(mapped);
       return { imported, skipped, total: sourceRecipes.length };
     });
   }

@@ -159,7 +159,11 @@ Zwróć dokładnie ten JSON (liczby całkowite lub z jednym miejscem po przecink
         const ings = r.recipeIngredients.map((ri: RecipeIngredient & { ingredient: Ingredient }) => 
           `${ri.ingredient.name} ${ri.quantity}${ri.unit}`
         ).join(", ");
-        return `${r.name} (${r.category?.name || "Bez kategorii"}): ${ings}`;
+        const parts = (r.recipeSubrecipes ?? []).map(sub =>
+          `${sub.childRecipe.name} ${sub.quantity} ${sub.unit}`
+        ).join(", ");
+        const composition = [ings, parts && `Półprodukty: ${parts}`].filter(Boolean).join("; ");
+        return `${r.name} (${r.category?.name || "Bez kategorii"}): ${composition}`;
       }).join("\n");
 
       const ingredientNames = ingredients.map((i) => i.name).join(", ");

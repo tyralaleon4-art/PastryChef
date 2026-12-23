@@ -39,3 +39,10 @@ test("costs scale to grams and kg; archive excluded from active KPI, included in
   assert.deepEqual(report.ranking.map(r => [r.name,r.totalCost,r.costPerKg]), [["Krem",10,20],["Mus",10,10],["Tort",5,5]]);
   assert.deepEqual(report.missing.map(r => [r.ingredient.name,r.count,r.missingSupplier,r.missingPrice]), [["Śmietanka 36%",3,true,false],["Maliny",2,false,true]]);
 });
+
+test("one litre and 1000 ml cost the same as one kg and 1000 g in production reports", () => {
+  const plans = ["l", "ml", "kg", "g"].map(targetUnit => ({
+    archived: false, status: "active", productionPlanRecipes: [{ recipeId: base.id, recipe: base, targetWeight: ["l", "kg"].includes(targetUnit) ? "1" : "1000", targetUnit }],
+  } as ProductionPlanWithDetails));
+  assert.deepEqual(analyzeRecipes(recipes, [cream, berries], plans).active.map(p => p.cost), [20,20,20,20]);
+});

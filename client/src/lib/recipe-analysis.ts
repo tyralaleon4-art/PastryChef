@@ -42,7 +42,7 @@ export function analyzeRecipes(recipes: RecipeWithDetails[], ingredients: Ingred
     for (const line of plan.productionPlanRecipes) {
       const recipe = byId.get(line.recipeId) ?? line.recipe;
       const rate = rates.get(line.recipeId) ?? calculateRecipeMetrics(recipe, byId).costPerKg;
-      cost += rate * Number(line.targetWeight) / (line.targetUnit === "kg" ? 1 : 1000);
+      cost += rate * Number(line.targetWeight) / (line.targetUnit === "kg" || line.targetUnit === "l" ? 1 : 1000);
       const entry = frequency.get(recipe.id) ?? { name: recipe.name, count: 0 };
       entry.count++;
       frequency.set(recipe.id, entry);

@@ -225,6 +225,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!sourceUser || !targetUser) return res.status(404).json({ message: "User not found" });
       res.json(await storage.transferRecipes(sourceUserId, body.targetUserId));
     } catch (error) {
+      if (isCycleError(error)) return res.status(400).json({ message: "Recipe cycle detected" });
+      if (error instanceof Error && error.message === "Missing subrecipe in import") {
+        return res.status(409).json({ message: error.message });
+      }
       console.error("Error importing recipes:", error);
       if (error instanceof z.ZodError) return res.status(400).json({ message: "targetUserId is required" });
       res.status(500).json({ message: "Failed to import recipes" });
@@ -941,47 +945,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/recipes/:id/nutrition", requireAuth, async (req, res) => {
     try {
       const { id } = req.params;
-      const recipe = await storage.getRecipe(id, req.session.userId!);
-      if (!recipe) return res.status(404).json({ message: "Recipe not found" });
-
-      let totalCalories = 0, totalProtein = 0, totalFat = 0, totalCarbs = 0, totalFiber = 0, totalWeightG = 0;
-
-      for (const ri of recipe.recipeIngredients) {
-        const ing = ri.ingredient;
-        let weightG = 0;
-        const qty = Number(ri.quantity);
-        const unit = ri.unit.toLowerCase();
-        if (unit === 'g') weightG = qty;
-        else if (unit === 'kg') weightG = qty * 1000;
-        else if (unit === 'ml') weightG = qty * Number(ing.densityGPerMl || 1);
-        else if (unit === 'l') weightG = qty * 1000 * Number(ing.densityGPerMl || 1);
-        else if (unit === 'pcs' || unit === 'szt') weightG = qty * Number(ing.weightPerPieceG || 0);
-        else weightG = qty;
-
-        totalWeightG += weightG;
-        const factor = weightG / 100;
-        if (ing.caloriesPer100g) totalCalories += Number(ing.caloriesPer100g) * factor;
-        if (ing.proteinPer100g) totalProtein += Number(ing.proteinPer100g) * factor;
-        if (ing.fatPer100g) totalFat += Number(ing.fatPer100g) * factor;
-        if (ing.carbsPer100g) totalCarbs += Number(ing.carbsPer100g) * factor;
-        if (ing.fiberPer100g) totalFiber += Number(ing.fiberPer100g) * factor;
-      }
-
-      res.json({
-        totalCalories: Math.round(totalCalories),
-        totalProtein: Math.round(totalProtein * 10) / 10,
-        totalFat: Math.round(totalFat * 10) / 10,
-        totalCarbs: Math.round(totalCarbs * 10) / 10,
-        totalFiber: Math.round(totalFiber * 10) / 10,
-        totalWeightG: Math.round(totalWeightG),
-        per100g: totalWeightG > 0 ? {
-          calories: Math.round(totalCalories / totalWeightG * 100),
-          protein: Math.round(totalProtein / totalWeightG * 100 * 10) / 10,
-          fat: Math.round(totalFat / totalWeightG * 100 * 10) / 10,
-          carbs: Math.round(totalCarbs / totalWeightG * 100 * 10) / 10,
-          fiber: Math.round(totalFiber / totalWeightG * 100 * 10) / 10,
-        } : null
-      });
+      const nutrition = await storage.getRecipeNutrition(id, req.session.userId!);
+      if (!nutrition) return res.status(404).json({ message: "Recipe not found" });
+      res.json(nutrition);
     } catch (error) {
       res.status(500).json({ message: "Failed to calculate nutrition" });
     }

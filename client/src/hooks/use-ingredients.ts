@@ -60,12 +60,6 @@ export function useDeleteIngredient() {
   });
 }
 
-export function useLowStockIngredients() {
-  return useQuery<IngredientWithStock[]>({
-    queryKey: ["/api/inventory/low-stock"],
-  });
-}
-
 export function useInventoryLogs(ingredientId?: string) {
   return useQuery<(InventoryLog & { ingredient: any })[]>({
     queryKey: ["/api/inventory/logs", ingredientId],
@@ -83,7 +77,6 @@ export function useAddInventoryLog() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/inventory/logs"] });
       queryClient.invalidateQueries({ queryKey: ["/api/ingredients"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/inventory/low-stock"] });
       queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
     },
   });

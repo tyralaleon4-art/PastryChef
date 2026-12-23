@@ -18,7 +18,6 @@ export default function Dashboard() {
   const { data: stats } = useQuery<{
     totalRecipes: number;
     activeIngredients: number;
-    lowStockItems: number;
     totalCategories: number;
   }>({
     queryKey: ["/api/stats"],

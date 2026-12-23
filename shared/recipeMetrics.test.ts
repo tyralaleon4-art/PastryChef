@@ -1,3 +1,4 @@
+import { recipeNutrition } from "./recipeNutrition";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -163,4 +164,21 @@ test("Food Cost % and VAT pricing calculation", () => {
   assert.ok(Math.abs(result.suggestedGrossPerPortion - 21.6) < 0.001);
   assert.equal(result.profitTotal, 150);
   assert.equal(result.profitPerPortion, 15);
+});
+
+test("nutrition scales nested batches, counts repeated uses and ignores back edges", () => {
+  const ingredient = makeIngredient({ caloriesPer100g: "200", proteinPer100g: "4", fatPer100g: "10", carbsPer100g: "21", fiberPer100g: "2" });
+  const cream = makeRecipe({ id: "cream", recipeIngredients: [{ id: "line", recipeId: "cream", ingredientId: ingredient.id, quantity: "500", unit: "g", ingredient, notes: null }] });
+  const filling = makeRecipe({ id: "filling" });
+  const cake = makeRecipe({ id: "cake" });
+  const link = (parent: RecipeWithDetails, child: RecipeWithDetails, quantity: string, unit: string) =>
+    parent.recipeSubrecipes!.push({ id: `${parent.id}-${child.id}`, parentRecipeId: parent.id, childRecipeId: child.id, quantity, unit, childRecipe: child });
+  link(filling, cream, "0.25", "kg");
+  link(cake, filling, "2", "portions");
+  link(cake, cream, "50", "g");
+  link(cream, cake, "100", "g");
+  assert.deepEqual(recipeNutrition(cake.id, new Map([cream, filling, cake].map(r => [r.id, r]))), {
+    totalWeightG: 550, totalCalories: 1100, totalProtein: 22, totalFat: 55, totalCarbs: 115.5, totalFiber: 11,
+    per100g: { calories: 200, protein: 4, fat: 10, carbs: 21, fiber: 2 },
+  });
 });
