@@ -22,9 +22,11 @@ import {
   Utensils,
   Factory,
   Printer,
+  Copy,
 } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { expandRecipeToBaseIngredients, getRecipeBaseWeightGrams } from "@shared/recipeMetrics";
 import type { 
   ProductionPlanWithDetails, 
   RecipeWithDetails,
@@ -74,6 +76,7 @@ export default function ProductionPlan() {
   const [selectedRecipeForProduction, setSelectedRecipeForProduction] = useState<ProductionPlanRecipeWithDetails | null>(null);
   const [completedIngredients, setCompletedIngredients] = useState<Set<string>>(new Set());
   const [completedInstructions, setCompletedInstructions] = useState<Set<number>>(new Set());
+  const [checkedShoppingKeys, setCheckedShoppingKeys] = useState<Set<string>>(new Set());
 
   const { toast } = useToast();
 
@@ -222,56 +225,100 @@ export default function ProductionPlan() {
   };
 
 
-  // Calculate aggregate ingredient requirements for planning mode
+  const recipeMap = useMemo(() => new Map(recipes.map((r) => [r.id, r])), [recipes]);
+
+  // Calculate aggregate ingredient requirements for planning mode (expanding sub-recipes to base ingredients)
   const aggregateIngredients = useMemo((): ScaledIngredientRequirement[] => {
     if (!selectedPlan) return [];
 
     const ingredientMap = new Map<string, ScaledIngredientRequirement>();
 
-    selectedPlan.productionPlanRecipes.forEach(planRecipe => {
-      const recipe = planRecipe.recipe;
-      const targetGrams = planRecipe.targetUnit === "kg" ? 
-        Number(planRecipe.targetWeight) * 1000 : 
-        Number(planRecipe.targetWeight);
+    selectedPlan.productionPlanRecipes.forEach((planRecipe) => {
+      const recipe = recipeMap.get(planRecipe.recipeId) ?? planRecipe.recipe;
+      const targetGrams =
+        planRecipe.targetUnit === "kg"
+          ? Number(planRecipe.targetWeight) * 1000
+          : Number(planRecipe.targetWeight);
 
-      // Calculate original recipe weight
-      const originalWeight = recipe.recipeIngredients.reduce((sum, ri) => {
-        return sum + convertToGrams(Number(ri.quantity), ri.unit);
-      }, 0);
-
+      const originalWeight = getRecipeBaseWeightGrams(recipe, recipeMap);
       if (originalWeight <= 0) return;
 
       const scaleFactor = targetGrams / originalWeight;
+      const expandedLines = expandRecipeToBaseIngredients(recipe, scaleFactor, recipeMap);
 
-      recipe.recipeIngredients.forEach(ri => {
-        const scaledQty = Number(ri.quantity) * scaleFactor;
-        const key = ri.ingredientId;
-
+      expandedLines.forEach((line) => {
+        const key = `${line.ingredientId}::${line.unit}`;
         if (ingredientMap.has(key)) {
           const existing = ingredientMap.get(key)!;
-          existing.totalQuantity += scaledQty;
+          existing.totalQuantity += line.quantity;
           existing.recipes.push({
-            recipeName: recipe.name,
-            quantity: scaledQty
+            recipeName: line.sourceRecipeName,
+            quantity: line.quantity,
           });
         } else {
           ingredientMap.set(key, {
-            ingredientId: ri.ingredientId,
-            ingredientName: ri.ingredient.name,
-            totalQuantity: scaledQty,
-            unit: ri.unit,
+            ingredientId: key,
+            ingredientName: line.ingredientName,
+            totalQuantity: line.quantity,
+            unit: line.unit,
             completed: false,
-            recipes: [{
-              recipeName: recipe.name,
-              quantity: scaledQty
-            }]
+            recipes: [
+              {
+                recipeName: line.sourceRecipeName,
+                quantity: line.quantity,
+              },
+            ],
           });
         }
       });
     });
 
-    return Array.from(ingredientMap.values());
-  }, [selectedPlan]);
+    return Array.from(ingredientMap.values()).sort((a, b) =>
+      a.ingredientName.localeCompare(b.ingredientName, language === "pl" ? "pl" : "en"),
+    );
+  }, [selectedPlan, recipeMap, language]);
+
+  const formatShoppingAmount = (qty: number, unit: string): string => {
+    const u = unit.toLowerCase();
+    if (u === "g" && qty >= 1000) {
+      return `${(qty / 1000).toFixed(2).replace(/\.?0+$/, "")} kg`;
+    }
+    if (u === "ml" && qty >= 1000) {
+      return `${(qty / 1000).toFixed(2).replace(/\.?0+$/, "")} l`;
+    }
+    const formatted = qty >= 10 ? Math.round(qty).toString() : qty.toFixed(1).replace(/\.0$/, "");
+    const displayUnit = u === "pcs" ? (language === "pl" ? "szt." : "pcs") : unit;
+    return `${formatted} ${displayUnit}`;
+  };
+
+  const handleCopyShoppingList = () => {
+    if (!selectedPlan || aggregateIngredients.length === 0) return;
+    const isPl = language === "pl";
+    const header = isPl
+      ? `Lista zakupów — ${selectedPlan.name}`
+      : `Shopping list — ${selectedPlan.name}`;
+    const lines = aggregateIngredients.map(
+      (item) => `• ${item.ingredientName}: ${formatShoppingAmount(item.totalQuantity, item.unit)}`,
+    );
+    const text = [header, "", ...lines].join("\n");
+
+    navigator.clipboard
+      .writeText(text)
+      .then(() => {
+        toast({
+          title: isPl ? "Skopiowano listę zakupów" : "Shopping list copied",
+          description: isPl
+            ? "Lista jest gotowa do wklejenia w WhatsApp lub SMS."
+            : "List is ready to paste into WhatsApp or SMS.",
+        });
+      })
+      .catch(() => {
+        toast({
+          title: isPl ? "Nie udało się skopiować" : "Copy failed",
+          variant: "destructive",
+        });
+      });
+  };
 
   // Update selected plan when planId changes
   useEffect(() => {
@@ -607,9 +654,20 @@ export default function ProductionPlan() {
                   {aggregateIngredients.length > 0 && (
                     <Card>
                       <CardHeader>
-                        <CardTitle className="flex items-center">
-                          <Calculator className="mr-2" size={20} />
-                           {t("totalIngredientRequirements")}
+                        <CardTitle className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="flex items-center">
+                            <Calculator className="mr-2" size={20} />
+                             {t("totalIngredientRequirements")}
+                          </span>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={handleCopyShoppingList}
+                            data-testid="button-copy-shopping-list"
+                          >
+                            <Copy className="mr-2" size={14} />
+                            {language === "pl" ? "Kopiuj listę zakupów" : "Copy shopping list"}
+                          </Button>
                         </CardTitle>
                       </CardHeader>
                       <CardContent>
@@ -619,10 +677,14 @@ export default function ProductionPlan() {
                               <div className="flex items-center justify-between mb-2">
                                 <div className="flex items-center space-x-3">
                                   <Checkbox
-                                    checked={ingredient.completed}
+                                    checked={checkedShoppingKeys.has(ingredient.ingredientId)}
                                     onCheckedChange={(checked) => {
-                                      // Update ingredient completion status
-                                      ingredient.completed = Boolean(checked);
+                                      setCheckedShoppingKeys((prev) => {
+                                        const next = new Set(prev);
+                                        if (checked) next.add(ingredient.ingredientId);
+                                        else next.delete(ingredient.ingredientId);
+                                        return next;
+                                      });
                                     }}
                                     data-testid={`checkbox-ingredient-${ingredient.ingredientId}`}
                                   />
@@ -631,7 +693,7 @@ export default function ProductionPlan() {
                                       {ingredient.ingredientName}
                                     </h4>
                                     <p className="text-sm text-muted-foreground">
-                                       {t("total")} <strong>{ingredient.totalQuantity.toFixed(2)} {ingredient.unit}</strong>
+                                       {t("total")} <strong>{formatShoppingAmount(ingredient.totalQuantity, ingredient.unit)}</strong>
                                     </p>
                                   </div>
                                 </div>

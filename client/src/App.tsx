@@ -15,7 +15,6 @@ const Recipes = lazy(() => import("@/pages/recipes"));
 const Ingredients = lazy(() => import("@/pages/ingredients"));
 const Calculator = lazy(() => import("@/pages/calculator"));
 const ProductionPlan = lazy(() => import("@/pages/production-plan"));
-const Inventory = lazy(() => import("@/pages/inventory"));
 const Reports = lazy(() => import("@/pages/reports"));
 const AIChat = lazy(() => import("@/pages/ai-chat"));
 const Login = lazy(() => import("@/pages/login"));
@@ -93,7 +92,6 @@ function ProtectedRouter() {
           <Route path="/ingredients" component={Ingredients} />
           <Route path="/calculator" component={Calculator} />
           <Route path="/production-plan" component={ProductionPlan} />
-          <Route path="/inventory" component={Inventory} />
           <Route path="/reports" component={Reports} />
           <Route path="/ai-chat" component={AIChat} />
           <Route path="/admin" component={Admin} />

@@ -5,6 +5,7 @@ import {
   ingredients, 
   recipes, 
   recipeIngredients, 
+  recipeSubrecipes,
   inventoryLogs,
   productionPlans,
   productionPlanRecipes,
@@ -20,6 +21,9 @@ import {
   type InsertRecipe,
   type RecipeIngredient,
   type InsertRecipeIngredient,
+  type RecipeSubrecipe,
+  type InsertRecipeSubrecipe,
+  type RecipeSubrecipeWithChild,
   type InventoryLog,
   type InsertInventoryLog,
   type ProductionPlan,
@@ -30,8 +34,9 @@ import {
   type IngredientWithStock,
   type ProductionPlanWithDetails
 } from "@shared/schema";
+import { hasRecipeCycle } from "@shared/recipeMetrics";
 import { db } from "./db";
-import { eq, ilike, and, lt, desc, asc, sql } from "drizzle-orm";
+import { eq, ilike, and, lt, desc, asc, sql, inArray } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -67,10 +72,28 @@ export interface IStorage {
   getRecipe(id: string, userId: string): Promise<RecipeWithDetails | undefined>;
   createRecipe(recipe: InsertRecipe, userId: string): Promise<Recipe>;
   updateRecipe(id: string, recipe: Partial<InsertRecipe>, userId: string): Promise<Recipe | undefined>;
-  createRecipeWithIngredients(recipe: InsertRecipe, recipeIngredients: InsertRecipeIngredient[], userId: string): Promise<RecipeWithDetails>;
-  updateRecipeWithIngredients(id: string, recipe: Partial<InsertRecipe>, recipeIngredients: InsertRecipeIngredient[] | undefined, userId: string): Promise<RecipeWithDetails | undefined>;
+  createRecipeWithIngredients(
+    recipe: InsertRecipe,
+    recipeIngredients: InsertRecipeIngredient[],
+    userId: string,
+    subrecipesList?: Array<Pick<InsertRecipeSubrecipe, "childRecipeId" | "quantity" | "unit">>,
+  ): Promise<RecipeWithDetails>;
+  updateRecipeWithIngredients(
+    id: string,
+    recipe: Partial<InsertRecipe>,
+    recipeIngredients: InsertRecipeIngredient[] | undefined,
+    userId: string,
+    subrecipesList?: Array<Pick<InsertRecipeSubrecipe, "childRecipeId" | "quantity" | "unit">>,
+  ): Promise<RecipeWithDetails | undefined>;
+  duplicateRecipe(id: string, userId: string): Promise<RecipeWithDetails | undefined>;
   deleteRecipe(id: string, userId: string): Promise<boolean>;
   transferRecipes(sourceUserId: string, targetUserId: string): Promise<{ imported: number; skipped: number; total: number }>;
+
+  // Recipe Subrecipes
+  getRecipeSubrecipes(recipeId: string, userId: string): Promise<RecipeSubrecipeWithChild[]>;
+  addRecipeSubrecipe(subrecipe: InsertRecipeSubrecipe, userId: string): Promise<RecipeSubrecipe>;
+  updateRecipeSubrecipe(id: string, subrecipe: Partial<InsertRecipeSubrecipe>, userId: string): Promise<RecipeSubrecipe | undefined>;
+  deleteRecipeSubrecipe(id: string, userId: string): Promise<boolean>;
 
   // Recipe Ingredients
   getRecipeIngredients(recipeId: string, userId: string): Promise<(RecipeIngredient & { ingredient: Ingredient })[]>;
@@ -296,6 +319,63 @@ export class DatabaseStorage implements IStorage {
     return (result.rowCount ?? 0) > 0;
   }
 
+  private normalizeRecipeWithDetails(r: any): RecipeWithDetails {
+    return {
+      ...this.normalizeRecipe(r),
+      recipeIngredients: (r.recipeIngredients || []).map((ri: any) => ({
+        ...ri,
+        ingredient: this.normalizeIngredient(ri.ingredient),
+      })),
+      recipeSubrecipes: (r.recipeSubrecipes || []).map((sr: any) => ({
+        ...sr,
+        childRecipe: sr.childRecipe
+          ? {
+              ...this.normalizeRecipe(sr.childRecipe),
+              recipeIngredients: (sr.childRecipe.recipeIngredients || []).map((ri: any) => ({
+                ...ri,
+                ingredient: this.normalizeIngredient(ri.ingredient),
+              })),
+            }
+          : sr.childRecipe,
+      })),
+    };
+  }
+
+  private async assertValidSubrecipes(
+    tx: any,
+    parentRecipeId: string,
+    subrecipesList: Array<{ childRecipeId: string; quantity: string; unit?: string }>,
+    userId: string,
+  ): Promise<void> {
+    if (!subrecipesList.length) return;
+    const childIds = Array.from(new Set(subrecipesList.map((s) => s.childRecipeId)));
+    const ownedChildren = await tx
+      .select({ id: recipes.id })
+      .from(recipes)
+      .where(and(inArray(recipes.id, childIds), eq(recipes.userId, userId), eq(recipes.isActive, true)));
+    if (ownedChildren.length !== childIds.length) {
+      throw new Error("Subrecipe does not belong to user");
+    }
+
+    const userRecipeIds = (
+      await tx.select({ id: recipes.id }).from(recipes).where(eq(recipes.userId, userId))
+    ).map((r: { id: string }) => r.id);
+
+    const existingEdges = userRecipeIds.length
+      ? await tx
+          .select({
+            parentRecipeId: recipeSubrecipes.parentRecipeId,
+            childRecipeId: recipeSubrecipes.childRecipeId,
+          })
+          .from(recipeSubrecipes)
+          .where(inArray(recipeSubrecipes.parentRecipeId, userRecipeIds))
+      : [];
+
+    if (hasRecipeCycle(parentRecipeId, childIds, existingEdges)) {
+      throw new Error("Recipe cycle detected");
+    }
+  }
+
   async getRecipes(userId: string, search?: string, categoryId?: string): Promise<RecipeWithDetails[]> {
     let whereConditions: any[] = [eq(recipes.isActive, true), eq(recipes.userId, userId)];
     
@@ -315,18 +395,25 @@ export class DatabaseStorage implements IStorage {
           with: {
             ingredient: true
           }
+        },
+        recipeSubrecipes: {
+          with: {
+            childRecipe: {
+              with: {
+                recipeIngredients: {
+                  with: {
+                    ingredient: true
+                  }
+                }
+              }
+            }
+          }
         }
       },
       orderBy: desc(recipes.updatedAt)
     });
 
-    return results.map(r => ({
-      ...this.normalizeRecipe(r),
-      recipeIngredients: r.recipeIngredients.map(ri => ({
-        ...ri,
-        ingredient: this.normalizeIngredient(ri.ingredient)
-      }))
-    }));
+    return results.map(r => this.normalizeRecipeWithDetails(r));
   }
 
   async getRecipe(id: string, userId: string): Promise<RecipeWithDetails | undefined> {
@@ -338,18 +425,25 @@ export class DatabaseStorage implements IStorage {
           with: {
             ingredient: true
           }
+        },
+        recipeSubrecipes: {
+          with: {
+            childRecipe: {
+              with: {
+                recipeIngredients: {
+                  with: {
+                    ingredient: true
+                  }
+                }
+              }
+            }
+          }
         }
       }
     });
 
     if (!result) return undefined;
-    return {
-      ...this.normalizeRecipe(result),
-      recipeIngredients: result.recipeIngredients.map(ri => ({
-        ...ri,
-        ingredient: this.normalizeIngredient(ri.ingredient)
-      }))
-    };
+    return this.normalizeRecipeWithDetails(result);
   }
 
   async createRecipe(recipe: InsertRecipe, userId: string): Promise<Recipe> {
@@ -372,7 +466,12 @@ export class DatabaseStorage implements IStorage {
     return updated || undefined;
   }
 
-  async createRecipeWithIngredients(recipe: InsertRecipe, ingredientsList: InsertRecipeIngredient[], userId: string): Promise<RecipeWithDetails> {
+  async createRecipeWithIngredients(
+    recipe: InsertRecipe,
+    ingredientsList: InsertRecipeIngredient[],
+    userId: string,
+    subrecipesList?: Array<Pick<InsertRecipeSubrecipe, "childRecipeId" | "quantity" | "unit">>,
+  ): Promise<RecipeWithDetails> {
     const recipeId = await db.transaction(async tx => {
       if (recipe.categoryId) {
         const [category] = await tx.select({ id: categories.id }).from(categories)
@@ -396,6 +495,15 @@ export class DatabaseStorage implements IStorage {
           recipeId: created.id,
         })));
       }
+      if (subrecipesList && subrecipesList.length) {
+        await this.assertValidSubrecipes(tx, created.id, subrecipesList, userId);
+        await tx.insert(recipeSubrecipes).values(subrecipesList.map(item => ({
+          parentRecipeId: created.id,
+          childRecipeId: item.childRecipeId,
+          quantity: item.quantity,
+          unit: item.unit || "g",
+        })));
+      }
       return created.id;
     });
     const created = await this.getRecipe(recipeId, userId);
@@ -403,7 +511,13 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
-  async updateRecipeWithIngredients(id: string, recipe: Partial<InsertRecipe>, ingredientsList: InsertRecipeIngredient[] | undefined, userId: string): Promise<RecipeWithDetails | undefined> {
+  async updateRecipeWithIngredients(
+    id: string,
+    recipe: Partial<InsertRecipe>,
+    ingredientsList: InsertRecipeIngredient[] | undefined,
+    userId: string,
+    subrecipesList?: Array<Pick<InsertRecipeSubrecipe, "childRecipeId" | "quantity" | "unit">>,
+  ): Promise<RecipeWithDetails | undefined> {
     const updatedId = await db.transaction(async tx => {
       const [existing] = await tx.select({ id: recipes.id }).from(recipes)
         .where(and(eq(recipes.id, id), eq(recipes.userId, userId)));
@@ -420,6 +534,9 @@ export class DatabaseStorage implements IStorage {
           if (!ingredient) throw new Error("Ingredient not found");
         }
       }
+      if (subrecipesList !== undefined) {
+        await this.assertValidSubrecipes(tx, id, subrecipesList, userId);
+      }
       const updateData: Partial<typeof recipes.$inferInsert> = { ...recipe, updatedAt: new Date() };
       if (recipe.allergens !== undefined) updateData.allergens = recipe.allergens;
       if (recipe.instructions !== undefined) updateData.instructions = recipe.instructions;
@@ -433,9 +550,171 @@ export class DatabaseStorage implements IStorage {
           await tx.insert(recipeIngredients).values(ingredientsList.map(item => ({ ...item, recipeId: id })));
         }
       }
+      if (subrecipesList !== undefined) {
+        await tx.delete(recipeSubrecipes).where(eq(recipeSubrecipes.parentRecipeId, id));
+        if (subrecipesList.length) {
+          await tx.insert(recipeSubrecipes).values(subrecipesList.map(item => ({
+            parentRecipeId: id,
+            childRecipeId: item.childRecipeId,
+            quantity: item.quantity,
+            unit: item.unit || "g",
+          })));
+        }
+      }
       return id;
     });
     return updatedId ? await this.getRecipe(updatedId, userId) : undefined;
+  }
+
+  async duplicateRecipe(id: string, userId: string): Promise<RecipeWithDetails | undefined> {
+    const source = await this.getRecipe(id, userId);
+    if (!source || !source.isActive) return undefined;
+
+    const newRecipeId = await db.transaction(async tx => {
+      const [created] = await tx.insert(recipes).values({
+        userId,
+        name: `${source.name} (kopia)`,
+        description: source.description,
+        categoryId: source.categoryId,
+        instructions: source.instructions ?? [],
+        imageUrl: source.imageUrl,
+        allergens: source.allergens ?? [],
+        isVegan: source.isVegan,
+        isGlutenFree: source.isGlutenFree,
+        isLactoseFree: source.isLactoseFree,
+        isActive: true,
+        totalYieldGrams: source.totalYieldGrams,
+      }).returning({ id: recipes.id });
+
+      if (source.recipeIngredients.length) {
+        await tx.insert(recipeIngredients).values(source.recipeIngredients.map(ri => ({
+          recipeId: created.id,
+          ingredientId: ri.ingredientId,
+          quantity: ri.quantity,
+          unit: ri.unit,
+          notes: ri.notes,
+        })));
+      }
+
+      if (source.recipeSubrecipes && source.recipeSubrecipes.length) {
+        await tx.insert(recipeSubrecipes).values(source.recipeSubrecipes.map(sr => ({
+          parentRecipeId: created.id,
+          childRecipeId: sr.childRecipeId,
+          quantity: sr.quantity,
+          unit: sr.unit || "g",
+        })));
+      }
+
+      return created.id;
+    });
+
+    return this.getRecipe(newRecipeId, userId);
+  }
+
+  async getRecipeSubrecipes(recipeId: string, userId: string): Promise<RecipeSubrecipeWithChild[]> {
+    const [recipe] = await db.select({ id: recipes.id }).from(recipes)
+      .where(and(eq(recipes.id, recipeId), eq(recipes.userId, userId)));
+    if (!recipe) return [];
+    const results = await db.query.recipeSubrecipes.findMany({
+      where: eq(recipeSubrecipes.parentRecipeId, recipeId),
+      with: {
+        childRecipe: {
+          with: {
+            recipeIngredients: {
+              with: { ingredient: true }
+            }
+          }
+        }
+      }
+    });
+    return results.map((sr: any) => ({
+      ...sr,
+      childRecipe: {
+        ...this.normalizeRecipe(sr.childRecipe),
+        recipeIngredients: (sr.childRecipe.recipeIngredients || []).map((ri: any) => ({
+          ...ri,
+          ingredient: this.normalizeIngredient(ri.ingredient),
+        })),
+      },
+    }));
+  }
+
+  async addRecipeSubrecipe(subrecipe: InsertRecipeSubrecipe, userId: string): Promise<RecipeSubrecipe> {
+    return db.transaction(async tx => {
+      const [parent] = await tx.select({ id: recipes.id }).from(recipes)
+        .where(and(eq(recipes.id, subrecipe.parentRecipeId), eq(recipes.userId, userId), eq(recipes.isActive, true)));
+      if (!parent) throw new Error("Parent recipe does not belong to user");
+
+      const existingForParent = await tx
+        .select({ childRecipeId: recipeSubrecipes.childRecipeId, quantity: recipeSubrecipes.quantity, unit: recipeSubrecipes.unit })
+        .from(recipeSubrecipes)
+        .where(eq(recipeSubrecipes.parentRecipeId, subrecipe.parentRecipeId));
+
+      await this.assertValidSubrecipes(
+        tx,
+        subrecipe.parentRecipeId,
+        [...existingForParent, { childRecipeId: subrecipe.childRecipeId, quantity: subrecipe.quantity, unit: subrecipe.unit }],
+        userId,
+      );
+
+      const [created] = await tx.insert(recipeSubrecipes).values({
+        parentRecipeId: subrecipe.parentRecipeId,
+        childRecipeId: subrecipe.childRecipeId,
+        quantity: subrecipe.quantity,
+        unit: subrecipe.unit || "g",
+      }).returning();
+      return created;
+    });
+  }
+
+  async updateRecipeSubrecipe(id: string, subrecipe: Partial<InsertRecipeSubrecipe>, userId: string): Promise<RecipeSubrecipe | undefined> {
+    return db.transaction(async tx => {
+      const [existing] = await tx
+        .select({
+          id: recipeSubrecipes.id,
+          parentRecipeId: recipeSubrecipes.parentRecipeId,
+          childRecipeId: recipeSubrecipes.childRecipeId,
+          quantity: recipeSubrecipes.quantity,
+          unit: recipeSubrecipes.unit,
+        })
+        .from(recipeSubrecipes)
+        .innerJoin(recipes, eq(recipeSubrecipes.parentRecipeId, recipes.id))
+        .where(and(eq(recipeSubrecipes.id, id), eq(recipes.userId, userId)));
+      if (!existing) return undefined;
+
+      const nextChildId = subrecipe.childRecipeId ?? existing.childRecipeId;
+      if (nextChildId !== existing.childRecipeId) {
+        const siblings = await tx
+          .select({ id: recipeSubrecipes.id, childRecipeId: recipeSubrecipes.childRecipeId, quantity: recipeSubrecipes.quantity, unit: recipeSubrecipes.unit })
+          .from(recipeSubrecipes)
+          .where(eq(recipeSubrecipes.parentRecipeId, existing.parentRecipeId));
+        const nextList = siblings.map((s: any) =>
+          s.id === id ? { childRecipeId: nextChildId, quantity: subrecipe.quantity ?? s.quantity, unit: subrecipe.unit ?? s.unit } : s
+        );
+        await this.assertValidSubrecipes(tx, existing.parentRecipeId, nextList, userId);
+      }
+
+      const [updated] = await tx.update(recipeSubrecipes)
+        .set({
+          ...(subrecipe.childRecipeId !== undefined ? { childRecipeId: subrecipe.childRecipeId } : {}),
+          ...(subrecipe.quantity !== undefined ? { quantity: subrecipe.quantity } : {}),
+          ...(subrecipe.unit !== undefined ? { unit: subrecipe.unit } : {}),
+        })
+        .where(eq(recipeSubrecipes.id, id))
+        .returning();
+      return updated;
+    });
+  }
+
+  async deleteRecipeSubrecipe(id: string, userId: string): Promise<boolean> {
+    const [existing] = await db
+      .select({ id: recipeSubrecipes.id })
+      .from(recipeSubrecipes)
+      .innerJoin(recipes, eq(recipeSubrecipes.parentRecipeId, recipes.id))
+      .where(and(eq(recipeSubrecipes.id, id), eq(recipes.userId, userId)));
+    if (!existing) return false;
+    const result = await db.delete(recipeSubrecipes).where(eq(recipeSubrecipes.id, id));
+    return (result.rowCount ?? 0) > 0;
   }
 
   async deleteRecipe(id: string, userId: string): Promise<boolean> {
@@ -669,7 +948,16 @@ export class DatabaseStorage implements IStorage {
             recipe: {
               with: {
                 category: true,
-                recipeIngredients: { with: { ingredient: true } }
+                recipeIngredients: { with: { ingredient: true } },
+                recipeSubrecipes: {
+                  with: {
+                    childRecipe: {
+                      with: {
+                        recipeIngredients: { with: { ingredient: true } }
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -690,7 +978,16 @@ export class DatabaseStorage implements IStorage {
             recipe: {
               with: {
                 category: true,
-                recipeIngredients: { with: { ingredient: true } }
+                recipeIngredients: { with: { ingredient: true } },
+                recipeSubrecipes: {
+                  with: {
+                    childRecipe: {
+                      with: {
+                        recipeIngredients: { with: { ingredient: true } }
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -711,7 +1008,16 @@ export class DatabaseStorage implements IStorage {
             recipe: {
               with: {
                 category: true,
-                recipeIngredients: { with: { ingredient: true } }
+                recipeIngredients: { with: { ingredient: true } },
+                recipeSubrecipes: {
+                  with: {
+                    childRecipe: {
+                      with: {
+                        recipeIngredients: { with: { ingredient: true } }
+                      }
+                    }
+                  }
+                }
               }
             }
           }
@@ -727,13 +1033,7 @@ export class DatabaseStorage implements IStorage {
       ...plan,
       productionPlanRecipes: plan.productionPlanRecipes.map((pr: any) => ({
         ...this.normalizePlanRecipe(pr),
-        recipe: {
-          ...this.normalizeRecipe(pr.recipe),
-          recipeIngredients: pr.recipe.recipeIngredients.map((ri: any) => ({
-            ...ri,
-            ingredient: this.normalizeIngredient(ri.ingredient)
-          }))
-        }
+        recipe: this.normalizeRecipeWithDetails(pr.recipe),
       }))
     };
   }

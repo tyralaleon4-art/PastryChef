@@ -11,6 +11,7 @@ import {
   insertIngredientSchema, 
   insertRecipeSchema,
   insertRecipeIngredientSchema,
+  insertRecipeSubrecipeSchema,
   insertInventoryLogSchema,
   insertProductionPlanSchema,
   insertProductionPlanRecipeSchema,
@@ -21,6 +22,10 @@ import { registerIngredientMergeRoutes } from "./ingredient-merge";
 
 function isOwnershipError(error: unknown): boolean {
   return error instanceof Error && error.message.includes("does not belong to user");
+}
+
+function isCycleError(error: unknown): boolean {
+  return error instanceof Error && error.message.includes("Recipe cycle detected");
 }
 
 function logAuthError(operation: string, error: unknown): void {
@@ -460,19 +465,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/recipes", requireAuth, async (req, res) => {
     try {
       const userId = req.session.userId!;
-      const { recipeIngredients, ...recipeData } = req.body;
+      const { recipeIngredients, recipeSubrecipes, ...recipeData } = req.body;
       const recipe = insertRecipeSchema.parse(recipeData);
       const validatedIngredients = recipeIngredients === undefined
         ? []
         : z.array(z.record(z.unknown())).parse(recipeIngredients).map(ri =>
           insertRecipeIngredientSchema.parse({ ...ri, recipeId: "pending" })
         );
+      const validatedSubrecipes = recipeSubrecipes === undefined
+        ? []
+        : z.array(z.record(z.unknown())).parse(recipeSubrecipes).map(sr => {
+            const parsed = insertRecipeSubrecipeSchema.parse({
+              ...sr,
+              parentRecipeId: "pending",
+              quantity: String(sr.quantity ?? ""),
+              unit: typeof sr.unit === "string" && sr.unit ? sr.unit : "g",
+            });
+            return { childRecipeId: parsed.childRecipeId, quantity: parsed.quantity, unit: parsed.unit };
+          });
 
-      const recipeWithIngredients = await storage.createRecipeWithIngredients(recipe, validatedIngredients, userId);
+      const recipeWithIngredients = await storage.createRecipeWithIngredients(recipe, validatedIngredients, userId, validatedSubrecipes);
       res.status(201).json(recipeWithIngredients);
     } catch (error) {
       if (error instanceof z.ZodError) {
         res.status(400).json({ message: "Invalid recipe data", errors: error.errors });
+      } else if (isCycleError(error)) {
+        res.status(400).json({ message: "Cykl półproduktów jest niedozwolony — przepis nie może zawierać samego siebie ani tworzyć pętli / Subrecipe cycle is not allowed" });
       } else if (isOwnershipError(error)) {
         res.status(404).json({ message: "Related resource not found" });
       } else {
@@ -484,23 +502,111 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put("/api/recipes/:id", requireAuth, async (req, res) => {
     try {
       const { id } = req.params;
-      const { recipeIngredients, ...recipeData } = req.body;
+      const { recipeIngredients, recipeSubrecipes, ...recipeData } = req.body;
       const recipe = insertRecipeSchema.partial().parse(recipeData);
       const validatedIngredients = recipeIngredients === undefined ? undefined :
         z.array(z.record(z.unknown())).parse(recipeIngredients).map(ri =>
           insertRecipeIngredientSchema.parse({ ...ri, recipeId: id })
         );
-      const recipeWithIngredients = await storage.updateRecipeWithIngredients(id, recipe, validatedIngredients, req.session.userId!);
+      const validatedSubrecipes = recipeSubrecipes === undefined ? undefined :
+        z.array(z.record(z.unknown())).parse(recipeSubrecipes).map(sr => {
+          const parsed = insertRecipeSubrecipeSchema.parse({
+            ...sr,
+            parentRecipeId: id,
+            quantity: String(sr.quantity ?? ""),
+            unit: typeof sr.unit === "string" && sr.unit ? sr.unit : "g",
+          });
+          return { childRecipeId: parsed.childRecipeId, quantity: parsed.quantity, unit: parsed.unit };
+        });
+      const recipeWithIngredients = await storage.updateRecipeWithIngredients(id, recipe, validatedIngredients, req.session.userId!, validatedSubrecipes);
       if (!recipeWithIngredients) return res.status(404).json({ message: "Recipe not found" });
       res.json(recipeWithIngredients);
     } catch (error) {
       if (error instanceof z.ZodError) {
         res.status(400).json({ message: "Invalid recipe data", errors: error.errors });
+      } else if (isCycleError(error)) {
+        res.status(400).json({ message: "Cykl półproduktów jest niedozwolony — przepis nie może zawierać samego siebie ani tworzyć pętli / Subrecipe cycle is not allowed" });
       } else if (isOwnershipError(error)) {
         res.status(404).json({ message: "Related resource not found" });
       } else {
         res.status(500).json({ message: "Failed to update recipe" });
       }
+    }
+  });
+
+  app.post("/api/recipes/:id/duplicate", requireAuth, async (req, res) => {
+    try {
+      const { id } = req.params;
+      const duplicated = await storage.duplicateRecipe(id, req.session.userId!);
+      if (!duplicated) return res.status(404).json({ message: "Recipe not found" });
+      res.status(201).json(duplicated);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to duplicate recipe" });
+    }
+  });
+
+  // Recipe Subrecipes CRUD
+  app.get("/api/recipes/:recipeId/subrecipes", requireAuth, async (req, res) => {
+    try {
+      const subrecipes = await storage.getRecipeSubrecipes(req.params.recipeId, req.session.userId!);
+      res.json(subrecipes);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch recipe subrecipes" });
+    }
+  });
+
+  app.post("/api/recipes/:recipeId/subrecipes", requireAuth, async (req, res) => {
+    try {
+      const parsed = insertRecipeSubrecipeSchema.parse({
+        ...req.body,
+        parentRecipeId: req.params.recipeId,
+        quantity: String(req.body.quantity ?? ""),
+        unit: typeof req.body.unit === "string" && req.body.unit ? req.body.unit : "g",
+      });
+      const created = await storage.addRecipeSubrecipe(parsed, req.session.userId!);
+      res.status(201).json(created);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ message: "Invalid subrecipe data", errors: error.errors });
+      } else if (isCycleError(error)) {
+        res.status(400).json({ message: "Cykl półproduktów jest niedozwolony — przepis nie może zawierać samego siebie ani tworzyć pętli / Subrecipe cycle is not allowed" });
+      } else if (isOwnershipError(error)) {
+        res.status(404).json({ message: "Recipe not found" });
+      } else {
+        res.status(500).json({ message: "Failed to add subrecipe" });
+      }
+    }
+  });
+
+  app.put("/api/recipe-subrecipes/:id", requireAuth, async (req, res) => {
+    try {
+      const parsed = insertRecipeSubrecipeSchema.partial().parse({
+        ...req.body,
+        ...(req.body.quantity !== undefined ? { quantity: String(req.body.quantity) } : {}),
+      });
+      const updated = await storage.updateRecipeSubrecipe(req.params.id, parsed, req.session.userId!);
+      if (!updated) return res.status(404).json({ message: "Subrecipe not found" });
+      res.json(updated);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        res.status(400).json({ message: "Invalid subrecipe data", errors: error.errors });
+      } else if (isCycleError(error)) {
+        res.status(400).json({ message: "Cykl półproduktów jest niedozwolony — przepis nie może zawierać samego siebie ani tworzyć pętli / Subrecipe cycle is not allowed" });
+      } else if (isOwnershipError(error)) {
+        res.status(404).json({ message: "Recipe not found" });
+      } else {
+        res.status(500).json({ message: "Failed to update subrecipe" });
+      }
+    }
+  });
+
+  app.delete("/api/recipe-subrecipes/:id", requireAuth, async (req, res) => {
+    try {
+      const deleted = await storage.deleteRecipeSubrecipe(req.params.id, req.session.userId!);
+      if (!deleted) return res.status(404).json({ message: "Subrecipe not found" });
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete subrecipe" });
     }
   });
 

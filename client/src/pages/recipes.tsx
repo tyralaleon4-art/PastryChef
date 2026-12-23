@@ -15,35 +15,25 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetClose } from "@/components/ui/sheet";
 import { Separator } from "@/components/ui/separator";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
-import { Search, Plus, Utensils, Calculator, Edit, Trash2, Eye, X, ChefHat, Leaf, Wheat, Milk, AlertTriangle } from "lucide-react";
+import { Search, Plus, Utensils, Calculator, Edit, Trash2, Eye, X, ChefHat, Leaf, Wheat, Milk, AlertTriangle, Copy, Layers } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useI18n } from "@/i18n";
+import RecipePricingSection from "@/components/recipe-pricing-section";
+import { calculateRecipeMetrics, convertIngredientToKg } from "@shared/recipeMetrics";
 import type { RecipeWithDetails, Category } from "@shared/schema";
 
 const ROW_HEIGHT = 64;
-const CARD_HEIGHT = 270;
+const CARD_HEIGHT = 285;
 const OVERSCAN = 5;
 
-function convertToKg(quantity: number, unit: string, ingredient: any): number {
-  switch (unit) {
-    case 'g': return quantity / 1000;
-    case 'kg': return quantity;
-    case 'ml': return (quantity * Number(ingredient.densityGPerMl || 1)) / 1000;
-    case 'l': return (quantity * 1000 * Number(ingredient.densityGPerMl || 1)) / 1000;
-    case 'pcs':
-    case 'szt': return (quantity * Number(ingredient.weightPerPieceG || 100)) / 1000;
-    default: return quantity;
-  }
-}
-
-function calcCost(recipe: RecipeWithDetails) {
-  const totalCost = recipe.recipeIngredients.reduce((sum, ri) => {
-    return sum + Number(ri.ingredient.costPerUnit) * convertToKg(Number(ri.quantity), ri.unit, ri.ingredient);
-  }, 0);
-  const totalWeightKg = recipe.recipeIngredients.reduce((sum, ri) => {
-    return sum + convertToKg(Number(ri.quantity), ri.unit, ri.ingredient);
-  }, 0);
-  return { totalCost, costPer1Kg: totalWeightKg > 0 ? totalCost / totalWeightKg : 0, totalWeightKg };
+function calcCost(recipe: RecipeWithDetails, recipeMap?: Map<string, RecipeWithDetails>) {
+  const metrics = calculateRecipeMetrics(recipe, recipeMap);
+  return {
+    totalCost: metrics.totalCost,
+    costPer1Kg: metrics.costPerKg,
+    totalWeightKg: metrics.totalWeightKg,
+    allergens: metrics.allergens,
+  };
 }
 
 function formatQty(qty: number, unit: string): string {
@@ -52,11 +42,23 @@ function formatQty(qty: number, unit: string): string {
 }
 
 // ─── Recipe Preview Sheet ──────────────────────────────────────────────────────
-function RecipePreviewSheet({ recipe, open, onClose }: { recipe: RecipeWithDetails | null; open: boolean; onClose: () => void }) {
-  const { t } = useI18n();
+function RecipePreviewSheet({
+  recipe,
+  recipeMap,
+  open,
+  onClose,
+}: {
+  recipe: RecipeWithDetails | null;
+  recipeMap: Map<string, RecipeWithDetails>;
+  open: boolean;
+  onClose: () => void;
+}) {
+  const { t, language } = useI18n();
+  const isPl = language === "pl";
   if (!recipe) return null;
-  const { totalCost, costPer1Kg, totalWeightKg } = calcCost(recipe);
+  const { totalCost, costPer1Kg, totalWeightKg, allergens } = calcCost(recipe, recipeMap);
   const instructions: string[] = Array.isArray(recipe.instructions) ? recipe.instructions : [];
+  const subrecipes = recipe.recipeSubrecipes || [];
 
   return (
     <Sheet open={open} onOpenChange={v => !v && onClose()}>
@@ -129,7 +131,7 @@ function RecipePreviewSheet({ recipe, open, onClose }: { recipe: RecipeWithDetai
               </h3>
               <div className="space-y-2">
                 {recipe.recipeIngredients.map((ri, i) => {
-                  const ingCost = Number(ri.ingredient.costPerUnit) * convertToKg(Number(ri.quantity), ri.unit, ri.ingredient);
+                  const ingCost = Number(ri.ingredient.costPerUnit) * convertIngredientToKg(Number(ri.quantity), ri.unit, ri.ingredient);
                   return (
                     <div key={i} className="flex items-center justify-between py-2 px-3 rounded-lg bg-accent/50 hover:bg-accent transition-colors">
                       <div className="flex-1 min-w-0">
@@ -148,6 +150,48 @@ function RecipePreviewSheet({ recipe, open, onClose }: { recipe: RecipeWithDetai
               </div>
             </div>
           )}
+
+          {/* Subrecipes */}
+          {subrecipes.length > 0 && (
+            <div>
+              <h3 className="font-semibold text-base mb-3 flex items-center gap-2">
+                <Layers size={16} className="text-secondary" />
+                {isPl ? "Półprodukty" : "Sub-recipes"} ({subrecipes.length})
+              </h3>
+              <div className="space-y-2">
+                {subrecipes.map((sr) => {
+                  const child = recipeMap.get(sr.childRecipeId) ?? (sr.childRecipe as RecipeWithDetails | undefined);
+                  const childMetrics = child ? calculateRecipeMetrics(child, recipeMap) : null;
+                  const qty = Number(sr.quantity);
+                  const unit = sr.unit || "g";
+                  const fraction =
+                    unit === "g"
+                      ? (childMetrics && childMetrics.totalWeightGrams > 0 ? qty / childMetrics.totalWeightGrams : 0)
+                      : unit === "kg"
+                        ? (childMetrics && childMetrics.totalWeightGrams > 0 ? (qty * 1000) / childMetrics.totalWeightGrams : 0)
+                        : qty;
+                  const subCost = childMetrics ? childMetrics.totalCost * fraction : 0;
+                  return (
+                    <div key={sr.id} className="flex items-center justify-between py-2 px-3 rounded-lg bg-amber-50/70 border border-amber-200/70">
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-sm truncate">{child?.name || sr.childRecipe?.name || "—"}</p>
+                        <p className="text-xs text-muted-foreground">{isPl ? "Półprodukt" : "Sub-recipe"}</p>
+                      </div>
+                      <div className="text-right flex-shrink-0 ml-3">
+                        <p className="font-semibold text-sm">
+                          {formatQty(qty, unit === "portions" ? (isPl ? "porcje" : "portions") : unit)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">{subCost.toFixed(2)} PLN</p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Suggested Pricing, Food Cost & VAT */}
+          <RecipePricingSection totalCost={totalCost} defaultPortions={recipe.servings || 1} />
 
           {/* Instructions */}
           {instructions.length > 0 && (
@@ -168,7 +212,7 @@ function RecipePreviewSheet({ recipe, open, onClose }: { recipe: RecipeWithDetai
           )}
 
           {/* Allergens */}
-          {recipe.allergens && recipe.allergens.length > 0 && (
+          {allergens.length > 0 && (
             <div>
               <Separator className="mb-4" />
               <h3 className="font-semibold text-base mb-3 flex items-center gap-2 text-destructive">
@@ -176,7 +220,7 @@ function RecipePreviewSheet({ recipe, open, onClose }: { recipe: RecipeWithDetai
                 {t("recipe.allergens")}
               </h3>
               <div className="flex flex-wrap gap-2">
-                {recipe.allergens.map(a => (
+                {allergens.map(a => (
                   <Badge key={a} variant="destructive" className="text-xs">{a}</Badge>
                 ))}
               </div>
@@ -220,7 +264,8 @@ function useVirtualScroll(totalItems: number, itemHeight: number, containerHeigh
 
 // ─── Main Page ─────────────────────────────────────────────────────────────────
 export default function Recipes() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const isPl = language === "pl";
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [dietaryFilters, setDietaryFilters] = useState({ vegan: false, glutenFree: false, lactoseFree: false });
@@ -232,6 +277,29 @@ export default function Recipes() {
 
   const { data: recipes = [], isLoading } = useQuery<RecipeWithDetails[]>({ queryKey: ["/api/recipes"] });
   const { data: categories = [] } = useQuery<Category[]>({ queryKey: ["/api/categories"] });
+  const recipeMap = useMemo(() => new Map(recipes.map((r) => [r.id, r])), [recipes]);
+
+  const duplicateRecipe = useMutation({
+    mutationFn: async (recipeId: string) => {
+      const res = await apiRequest("POST", `/api/recipes/${recipeId}/duplicate`);
+      return res.json();
+    },
+    onSuccess: (created: RecipeWithDetails) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/recipes"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
+      toast({
+        title: isPl ? "Przepis zduplikowany" : "Recipe duplicated",
+        description: created?.name,
+      });
+    },
+    onError: () => {
+      toast({
+        title: t("common.error"),
+        description: isPl ? "Nie udało się zduplikować przepisu." : "Failed to duplicate recipe.",
+        variant: "destructive",
+      });
+    },
+  });
 
   const deleteRecipe = useMutation({
     mutationFn: async (recipeId: string) => {
@@ -371,7 +439,7 @@ export default function Recipes() {
                 <div style={{ transform: `translateY(${mobileVirtual.offsetY}px)` }}>
                   {mobileVirtual.visibleItems.map(index => {
                     const recipe = filteredRecipes[index];
-                    const { costPer1Kg } = calcCost(recipe);
+                    const { costPer1Kg, allergens } = calcCost(recipe, recipeMap);
                     return (
                       <div key={recipe.id} style={{ height: CARD_HEIGHT, marginBottom: 16 }}>
                         <Card className="p-4 h-full shadow-sm" data-testid={`recipe-card-${recipe.id}`}>
@@ -401,7 +469,7 @@ export default function Recipes() {
                               {recipe.isVegan && <Badge variant="outline" className="text-xs text-green-700">{t("recipe.vegan")}</Badge>}
                               {recipe.isGlutenFree && <Badge variant="outline" className="text-xs text-blue-700">{t("recipes.glutenFreeShort")}</Badge>}
                               {recipe.isLactoseFree && <Badge variant="outline" className="text-xs text-purple-700">{t("recipes.lactoseFreeShort")}</Badge>}
-                              {recipe.allergens?.slice(0, 2).map(a => <Badge key={a} variant="destructive" className="text-xs">{a}</Badge>)}
+                              {allergens.slice(0, 2).map(a => <Badge key={a} variant="destructive" className="text-xs">{a}</Badge>)}
                             </div>
                             <RecipeScaleDialog recipe={recipe} trigger={
                               <Button
@@ -413,21 +481,32 @@ export default function Recipes() {
                                 {t("recipes.scale")}
                               </Button>
                             } />
-                            <div className="flex items-center gap-2 pt-2 border-t">
+                            <div className="flex items-center gap-1.5 pt-2 border-t">
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="flex-1 text-secondary border-secondary/30 hover:bg-secondary/10"
+                                className="flex-1 text-secondary border-secondary/30 hover:bg-secondary/10 px-2"
                                 onClick={() => setPreviewRecipe(recipe)}
                                 data-testid={`button-preview-recipe-mobile-${recipe.id}`}
                               >
                                  <Eye size={14} className="mr-1" />{t("recipes.preview")}
                               </Button>
                               <AddRecipeDialog recipe={recipe} mode="edit" trigger={
-                                <Button size="sm" variant="outline" className="flex-1" data-testid={`button-edit-recipe-mobile-${recipe.id}`}>
+                                <Button size="sm" variant="outline" className="flex-1 px-2" data-testid={`button-edit-recipe-mobile-${recipe.id}`}>
                                    <Edit size={14} className="mr-1" />{t("recipes.edit")}
                                 </Button>
                               } />
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="px-2.5"
+                                onClick={() => duplicateRecipe.mutate(recipe.id)}
+                                disabled={duplicateRecipe.isPending}
+                                title={isPl ? "Duplikuj" : "Duplicate"}
+                                data-testid={`button-duplicate-recipe-mobile-${recipe.id}`}
+                              >
+                                <Copy size={14} />
+                              </Button>
                               <AlertDialog>
                                 <AlertDialogTrigger asChild>
                                   <Button size="sm" variant="outline" className="px-3 text-destructive hover:text-destructive" data-testid={`button-delete-recipe-mobile-${recipe.id}`}>
@@ -485,7 +564,7 @@ export default function Recipes() {
                       )}
                       {desktopVirtual.visibleItems.map(index => {
                         const recipe = filteredRecipes[index];
-                        const { costPer1Kg } = calcCost(recipe);
+                        const { costPer1Kg, allergens } = calcCost(recipe, recipeMap);
                         return (
                           <TableRow
                             key={recipe.id}
@@ -527,10 +606,10 @@ export default function Recipes() {
                               </div>
                             </TableCell>
                             <TableCell>
-                              {recipe.allergens && recipe.allergens.length > 0 ? (
+                              {allergens.length > 0 ? (
                                 <div className="flex flex-wrap gap-1 max-w-32">
-                                  {recipe.allergens.slice(0, 2).map(a => <Badge key={a} variant="destructive" className="text-xs">{a}</Badge>)}
-                                  {recipe.allergens.length > 2 && <Badge variant="destructive" className="text-xs">+{recipe.allergens.length - 2}</Badge>}
+                                  {allergens.slice(0, 2).map(a => <Badge key={a} variant="destructive" className="text-xs">{a}</Badge>)}
+                                  {allergens.length > 2 && <Badge variant="destructive" className="text-xs">+{allergens.length - 2}</Badge>}
                                 </div>
                               ) : (
                                 <span className="text-muted-foreground text-sm">-</span>
@@ -558,6 +637,16 @@ export default function Recipes() {
                                     <Edit size={14} />
                                   </Button>
                                 } />
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => duplicateRecipe.mutate(recipe.id)}
+                                  disabled={duplicateRecipe.isPending}
+                                  data-testid={`button-duplicate-recipe-${recipe.id}`}
+                                  title={isPl ? "Duplikuj" : "Duplicate"}
+                                >
+                                  <Copy size={14} />
+                                </Button>
                                 <AlertDialog>
                                   <AlertDialogTrigger asChild>
                                     <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" data-testid={`button-delete-recipe-${recipe.id}`} title={t("recipes.deleteTitle")}>
@@ -598,6 +687,7 @@ export default function Recipes() {
 
       <RecipePreviewSheet
         recipe={previewRecipe}
+        recipeMap={recipeMap}
         open={!!previewRecipe}
         onClose={() => setPreviewRecipe(null)}
       />

@@ -54,10 +54,21 @@ export async function ensureRuntimeSchema(): Promise<void> {
         ADD COLUMN IF NOT EXISTS "user_id" varchar REFERENCES "users"("id") ON DELETE CASCADE;
     `);
     await migrationPool.query(`
+      CREATE TABLE IF NOT EXISTS "recipe_subrecipes" (
+        "id" varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        "parent_recipe_id" varchar NOT NULL REFERENCES "recipes"("id") ON DELETE CASCADE,
+        "child_recipe_id" varchar NOT NULL REFERENCES "recipes"("id") ON DELETE CASCADE,
+        "quantity" numeric(10, 3) NOT NULL,
+        "unit" text NOT NULL DEFAULT 'g'
+      );
+    `);
+    await migrationPool.query(`
       CREATE INDEX IF NOT EXISTS "idx_recipes_user_id" ON "recipes" ("user_id");
       CREATE INDEX IF NOT EXISTS "idx_recipes_category_id" ON "recipes" ("category_id");
       CREATE INDEX IF NOT EXISTS "idx_recipe_ingredients_recipe_id" ON "recipe_ingredients" ("recipe_id");
       CREATE INDEX IF NOT EXISTS "idx_recipe_ingredients_ingredient_id" ON "recipe_ingredients" ("ingredient_id");
+      CREATE INDEX IF NOT EXISTS "idx_recipe_subrecipes_parent_id" ON "recipe_subrecipes" ("parent_recipe_id");
+      CREATE INDEX IF NOT EXISTS "idx_recipe_subrecipes_child_id" ON "recipe_subrecipes" ("child_recipe_id");
       CREATE INDEX IF NOT EXISTS "idx_inventory_logs_user_id" ON "inventory_logs" ("user_id");
       CREATE INDEX IF NOT EXISTS "idx_inventory_logs_ingredient_id" ON "inventory_logs" ("ingredient_id");
       CREATE INDEX IF NOT EXISTS "idx_production_plans_user_id" ON "production_plans" ("user_id");

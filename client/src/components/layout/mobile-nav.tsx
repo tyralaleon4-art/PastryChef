@@ -13,7 +13,6 @@ import {
   BookOpen,
   Sprout,
   Calculator,
-  Warehouse,
   ChartBar,
   ClipboardList,
   Sparkles,
@@ -30,7 +29,7 @@ export default function MobileNav() {
   const navigation = [
     { name: t("nav.dashboard"), href: "/", icon: ChartLine }, { name: t("nav.recipes"), href: "/recipes", icon: BookOpen },
     { name: t("nav.ingredients"), href: "/ingredients", icon: Sprout }, { name: t("nav.calculator"), href: "/calculator", icon: Calculator },
-    { name: t("nav.productionPlan"), href: "/production-plan", icon: ClipboardList }, { name: t("nav.inventory"), href: "/inventory", icon: Warehouse },
+    { name: t("nav.productionPlan"), href: "/production-plan", icon: ClipboardList },
     { name: t("nav.reports"), href: "/reports", icon: ChartBar }, { name: t("nav.ai"), href: "/ai-chat", icon: Sparkles },
   ];
 

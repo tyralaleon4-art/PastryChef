@@ -98,6 +98,17 @@ export const recipeIngredients = pgTable("recipe_ingredients", {
   index("idx_recipe_ingredients_ingredient_id").on(table.ingredientId),
 ]);
 
+export const recipeSubrecipes = pgTable("recipe_subrecipes", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  parentRecipeId: varchar("parent_recipe_id").references(() => recipes.id, { onDelete: "cascade" }).notNull(),
+  childRecipeId: varchar("child_recipe_id").references(() => recipes.id, { onDelete: "cascade" }).notNull(),
+  quantity: decimal("quantity", { precision: 10, scale: 3 }).notNull(),
+  unit: text("unit").notNull().default("g"),
+}, (table) => [
+  index("idx_recipe_subrecipes_parent_id").on(table.parentRecipeId),
+  index("idx_recipe_subrecipes_child_id").on(table.childRecipeId),
+]);
+
 export const inventoryLogs = pgTable("inventory_logs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }).notNull(),
@@ -175,6 +186,21 @@ export const recipesRelations = relations(recipes, ({ one, many }) => ({
     references: [categories.id],
   }),
   recipeIngredients: many(recipeIngredients),
+  recipeSubrecipes: many(recipeSubrecipes, { relationName: "parentRecipe" }),
+  usedInRecipes: many(recipeSubrecipes, { relationName: "childRecipe" }),
+}));
+
+export const recipeSubrecipesRelations = relations(recipeSubrecipes, ({ one }) => ({
+  parentRecipe: one(recipes, {
+    fields: [recipeSubrecipes.parentRecipeId],
+    references: [recipes.id],
+    relationName: "parentRecipe",
+  }),
+  childRecipe: one(recipes, {
+    fields: [recipeSubrecipes.childRecipeId],
+    references: [recipes.id],
+    relationName: "childRecipe",
+  }),
 }));
 
 export const recipeIngredientsRelations = relations(recipeIngredients, ({ one }) => ({
@@ -283,6 +309,10 @@ export const insertRecipeIngredientSchema = createInsertSchema(recipeIngredients
   id: true,
 });
 
+export const insertRecipeSubrecipeSchema = createInsertSchema(recipeSubrecipes).omit({
+  id: true,
+});
+
 export const insertInventoryLogSchema = createInsertSchema(inventoryLogs).omit({
   id: true,
   createdAt: true,
@@ -322,6 +352,15 @@ export type InsertRecipe = z.infer<typeof insertRecipeSchema>;
 export type RecipeIngredient = typeof recipeIngredients.$inferSelect;
 export type InsertRecipeIngredient = z.infer<typeof insertRecipeIngredientSchema>;
 
+export type RecipeSubrecipe = typeof recipeSubrecipes.$inferSelect;
+export type InsertRecipeSubrecipe = z.infer<typeof insertRecipeSubrecipeSchema>;
+
+export type RecipeSubrecipeWithChild = RecipeSubrecipe & {
+  childRecipe: Recipe & {
+    recipeIngredients: (RecipeIngredient & { ingredient: Ingredient })[];
+  };
+};
+
 export type InventoryLog = typeof inventoryLogs.$inferSelect;
 export type InsertInventoryLog = z.infer<typeof insertInventoryLogSchema>;
 
@@ -351,6 +390,7 @@ export type InsertMessage = z.infer<typeof insertMessageSchema>;
 export type RecipeWithDetails = Recipe & {
   category: Category | null;
   recipeIngredients: (RecipeIngredient & { ingredient: Ingredient })[];
+  recipeSubrecipes?: RecipeSubrecipeWithChild[];
   servings?: number | null;
   calories?: number | null;
   protein?: number | null;
