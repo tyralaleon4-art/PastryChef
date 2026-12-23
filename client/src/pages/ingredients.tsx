@@ -28,7 +28,7 @@ export default function Ingredients() {
   });
   const [nutritionDone, setNutritionDone] = useState(false);
   const { toast } = useToast();
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const queryClient = useQueryClient();
   const useExistingIngredient = (ingredient: { id: string; name: string }) => {
     setSelectedExistingId(ingredient.id);
@@ -100,22 +100,6 @@ export default function Ingredients() {
       (!dietaryFilters.lactoseFree || ingredient.isLactoseFree);
     return matchesSearch && matchesDietary;
   });
-
-  const getStockBadgeVariant = (stockStatus: string) => {
-    switch (stockStatus) {
-      case "low": return "destructive";
-      case "expired": return "destructive";
-      default: return "secondary";
-    }
-  };
-
-  const getStockBadgeText = (stockStatus: string) => {
-    switch (stockStatus) {
-      case "low": return t("ingredients.stockLow");
-      case "expired": return t("ingredients.stockExpired");
-      default: return t("ingredients.stockOk");
-    }
-  };
 
   return (
     <div className="flex h-screen overflow-hidden">
@@ -243,9 +227,6 @@ export default function Ingredients() {
                             </div>
                           </div>
                         </div>
-                        <Badge variant={getStockBadgeVariant(ingredient.stockStatus)} data-testid={`badge-stock-mobile-${ingredient.id}`}>
-                          {getStockBadgeText(ingredient.stockStatus)}
-                        </Badge>
                       </div>
 
                       {/* Ingredient Details */}
@@ -261,21 +242,9 @@ export default function Ingredients() {
                           </div>
                         </div>
                         <div>
-                          <div className="text-muted-foreground">{t("ingredients.pricePerKg")}</div>
-                          <div className="mt-1 tabular-nums font-medium">
+                          <div className="text-muted-foreground text-right">{t("ingredients.pricePerKg")}</div>
+                          <div className="mt-1 text-right tabular-nums font-medium">
                             {Number(ingredient.costPerUnit).toFixed(2)} PLN
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-muted-foreground">{t("ingredients.stock")}</div>
-                          <div className="mt-1 tabular-nums font-medium">
-                            {Number(ingredient.currentStock).toFixed(1)} {ingredient.unit}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-muted-foreground">{t("ingredients.minimumStock")}</div>
-                          <div className="mt-1 tabular-nums font-medium">
-                            {Number(ingredient.minimumStock).toFixed(1)} {ingredient.unit}
                           </div>
                         </div>
                       </div>
@@ -358,12 +327,9 @@ export default function Ingredients() {
                   <TableRow>
                     <TableHead>{t("ingredients.name")}</TableHead>
                     <TableHead>{t("ingredients.category")}</TableHead>
-                    <TableHead>{t("ingredients.pricePerKg")}</TableHead>
-                    <TableHead>{t("ingredients.stock")}</TableHead>
-                    <TableHead>{t("ingredients.minimumStock")}</TableHead>
-                    <TableHead>{t("ingredients.status")}</TableHead>
+                    <TableHead className="text-right">{t("ingredientForm.pricePerKg")}</TableHead>
+                    <TableHead>{language === "pl" ? "Alergeny i dieta" : "Allergens and diet"}</TableHead>
                     <TableHead>{t("ingredients.supplier")}</TableHead>
-                    <TableHead>{t("recipe.allergens")}</TableHead>
                     <TableHead>{t("recipes.actions")}</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -373,11 +339,6 @@ export default function Ingredients() {
                       <TableCell className="font-medium">
                         <div>
                           <div className="font-semibold">{ingredient.name}</div>
-                          <div className="text-xs text-muted-foreground flex gap-1 mt-1">
-                            {ingredient.isVegan && <Badge variant="diet" className="text-xs">V</Badge>}
-                            {ingredient.isGlutenFree && <Badge variant="diet" className="text-xs">GF</Badge>}
-                            {ingredient.isLactoseFree && <Badge variant="diet" className="text-xs">LF</Badge>}
-                          </div>
                         </div>
                       </TableCell>
                       <TableCell>
@@ -387,41 +348,19 @@ export default function Ingredients() {
                           <span className="text-muted-foreground text-sm">-</span>
                         )}
                       </TableCell>
-                      <TableCell className="tabular-nums whitespace-nowrap">
+                      <TableCell className="tabular-nums text-right whitespace-nowrap">
                         {Number(ingredient.costPerUnit).toFixed(2)} PLN
                       </TableCell>
-                      <TableCell className="tabular-nums whitespace-nowrap">
-                        {Number(ingredient.currentStock).toFixed(1)} {ingredient.unit}
-                      </TableCell>
-                      <TableCell className="tabular-nums whitespace-nowrap">
-                        {Number(ingredient.minimumStock).toFixed(1)} {ingredient.unit}
-                      </TableCell>
                       <TableCell>
-                        <Badge variant={getStockBadgeVariant(ingredient.stockStatus)} data-testid={`badge-stock-${ingredient.id}`}>
-                          {getStockBadgeText(ingredient.stockStatus)}
-                        </Badge>
+                        <div className="flex flex-wrap gap-1">
+                          {allergenLabels(ingredient.allergens, t).map(label => <Badge key={label} variant="allergen">{label}</Badge>)}
+                          {ingredient.isVegan && <Badge variant="diet">{t("recipe.vegan")}</Badge>}
+                          {ingredient.isGlutenFree && <Badge variant="diet">{t("recipe.glutenFree")}</Badge>}
+                          {ingredient.isLactoseFree && <Badge variant="diet">{t("recipe.lactoseFree")}</Badge>}
+                          {!ingredient.allergens?.length && !ingredient.isVegan && !ingredient.isGlutenFree && !ingredient.isLactoseFree && "—"}
+                        </div>
                       </TableCell>
-                      <TableCell className="text-sm">
-                        {ingredient.supplier || <span className="text-muted-foreground">-</span>}
-                      </TableCell>
-                      <TableCell>
-                        {ingredient.allergens && ingredient.allergens.length > 0 ? (
-                          <div className="flex flex-wrap gap-1 max-w-32">
-                            {allergenLabels(ingredient.allergens, t).slice(0, 2).map((allergen) => (
-                              <Badge key={allergen} variant="allergen" className="text-xs">
-                                {allergen}
-                              </Badge>
-                            ))}
-                            {allergenLabels(ingredient.allergens, t).length > 2 && (
-                              <Badge variant="allergen" className="text-xs">
-                                +{allergenLabels(ingredient.allergens, t).length - 2}
-                              </Badge>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-muted-foreground text-sm">-</span>
-                        )}
-                      </TableCell>
+                      <TableCell>{ingredient.supplier || "—"}</TableCell>
                       <TableCell>
                         <div className="flex items-center space-x-1">
                           <AddIngredientDialog

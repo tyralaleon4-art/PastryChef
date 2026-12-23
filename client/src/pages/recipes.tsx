@@ -1,4 +1,6 @@
-import { useState, useRef, useCallback, useMemo } from "react";
+import { IngredientFilter } from "@/components/ingredient-filter";
+import { recipeIngredients, matchesRecipe } from "@/lib/recipe-analysis";
+import { useState, useLayoutEffect, useRef, useCallback, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import Sidebar from "@/components/layout/sidebar";
@@ -316,17 +318,22 @@ export default function Recipes() {
     },
   });
 
+  const [ingredientIds, setIngredientIds] = useState<string[]>([]);
+  const ingredientIndex = useMemo(() => new Map(recipes.map(r => [r.id, recipeIngredients(r, recipeMap)])), [recipeMap, recipes]);
+  const listRoot = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    setScrollTop(0);
+    listRoot.current?.querySelectorAll("[data-recipe-scroll]").forEach(el => { el.scrollTop = 0; });
+  }, [ingredientIds, search, categoryFilter, dietaryFilters]);
   const filteredRecipes = useMemo(() => recipes.filter(recipe => {
-    const matchesSearch = !search ||
-      recipe.name.toLowerCase().includes(search.toLowerCase()) ||
-      (recipe.description && recipe.description.toLowerCase().includes(search.toLowerCase()));
+    const matchesSearch = matchesRecipe(recipe, ingredientIndex.get(recipe.id)!, search, ingredientIds);
     const matchesCategory = !categoryFilter || categoryFilter === "all" || recipe.categoryId === categoryFilter;
     const matchesDietary =
       (!dietaryFilters.vegan || recipe.isVegan) &&
       (!dietaryFilters.glutenFree || recipe.isGlutenFree) &&
       (!dietaryFilters.lactoseFree || recipe.isLactoseFree);
     return matchesSearch && matchesCategory && matchesDietary;
-  }), [recipes, search, categoryFilter, dietaryFilters]);
+  }), [recipes, search, categoryFilter, dietaryFilters, ingredientIndex, ingredientIds]);
 
   const handleScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
     setScrollTop(e.currentTarget.scrollTop);
@@ -348,7 +355,7 @@ export default function Recipes() {
   return (
     <div className="flex h-screen overflow-hidden">
       <Sidebar />
-      <main className="flex-1 flex flex-col overflow-hidden pb-16 md:pb-0">
+      <main ref={listRoot} className="flex-1 flex flex-col overflow-hidden pb-16 md:pb-0">
         <Header
           title={t("recipes.title")}
           subtitle={`${t("recipes.subtitle")}${filteredRecipes.length !== recipes.length ? ` (${t("recipes.filteredCount", { filtered: filteredRecipes.length, total: recipes.length })})` : ` (${recipes.length})`}`}
@@ -364,8 +371,8 @@ export default function Recipes() {
         />
 
         <div className="px-4 md:px-6 py-4 border-b bg-background/80 backdrop-blur-sm">
-          <div className="flex flex-col lg:flex-row lg:items-center gap-4">
-            <div className="relative flex-1 max-w-md">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative basis-full lg:basis-96 grow">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} />
               <Input
                 className="pl-10"
@@ -376,8 +383,10 @@ export default function Recipes() {
                 style={{ fontSize: '16px' }}
               />
             </div>
+            <div className="grid grid-cols-2 gap-2 w-full sm:w-[22rem]">
+            <IngredientFilter ids={ingredientIds} onChange={setIngredientIds} />
             <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-              <SelectTrigger className="w-48" data-testid="select-category-filter">
+              <SelectTrigger className="min-w-0" data-testid="select-category-filter">
                 <SelectValue placeholder={t("recipes.allCategories")} />
               </SelectTrigger>
               <SelectContent>
@@ -387,6 +396,7 @@ export default function Recipes() {
                 ))}
               </SelectContent>
             </Select>
+            </div>
             <div className="flex flex-wrap items-center gap-4">
               {[
                 { id: "vegan", label: t("recipe.vegan"), key: "vegan" },
@@ -418,7 +428,7 @@ export default function Recipes() {
             <Utensils className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
             <p className="text-muted-foreground text-lg">{t("recipes.none")}</p>
             <p className="text-muted-foreground text-sm mt-2">
-              {search || categoryFilter ? t("recipes.adjustFilters") : t("recipes.addFirst")}
+              {search || ingredientIds.length || categoryFilter || Object.values(dietaryFilters).some(Boolean) ? t("recipes.adjustFilters") : t("recipes.addFirst")}
             </p>
             <AddRecipeDialog
               trigger={
@@ -433,6 +443,7 @@ export default function Recipes() {
             {/* Mobile: Virtual scroll cards */}
             <div
               className="block md:hidden flex-1 overflow-y-auto px-4 py-4"
+              data-recipe-scroll
               onScroll={handleScroll}
               ref={containerCallbackRef}
             >
@@ -540,6 +551,7 @@ export default function Recipes() {
             {/* Desktop: Virtual scroll table */}
             <div
               className="hidden md:block flex-1 overflow-y-auto"
+              data-recipe-scroll
               onScroll={handleScroll}
               ref={containerCallbackRef}
             >

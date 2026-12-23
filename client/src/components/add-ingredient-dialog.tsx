@@ -45,9 +45,6 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add",
   const [categoryId, setCategoryId] = useState("");
   const [costPerUnit, setCostPerUnit] = useState("");
   const [supplier, setSupplier] = useState("");
-  const [currentStock, setCurrentStock] = useState("");
-  const [minimumStock, setMinimumStock] = useState("");
-  const [expiryDate, setExpiryDate] = useState("");
   const [allergens, setAllergens] = useState<string[]>([]);
   const [isVegan, setIsVegan] = useState(false);
   const [isGlutenFree, setIsGlutenFree] = useState(false);
@@ -180,9 +177,6 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add",
       setCategoryId(ingredient.categoryId || "none");
       setCostPerUnit(ingredient.costPerUnit);
       setSupplier(ingredient.supplier || "");
-      setCurrentStock(ingredient.currentStock || "0");
-      setMinimumStock(ingredient.minimumStock || "0");
-      setExpiryDate(ingredient.expiryDate ? new Date(ingredient.expiryDate).toISOString().split('T')[0] : "");
       setAllergens(ingredient.allergens || []);
       setIsVegan(ingredient.isVegan || false);
       setIsGlutenFree(ingredient.isGlutenFree || false);
@@ -211,6 +205,10 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add",
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/ingredients"] });
+      if (mode === "edit") {
+        queryClient.invalidateQueries({ queryKey: ["/api/recipes"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/production-plans"] });
+      }
       queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
       queryClient.invalidateQueries({ queryKey: ["/api/ingredients/similar"] });
       setOpen(false);
@@ -236,9 +234,6 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add",
     setCategoryId("");
     setCostPerUnit("");
     setSupplier("");
-    setCurrentStock("");
-    setMinimumStock("");
-    setExpiryDate("");
     setAllergens([]);
     setIsVegan(false);
     setIsGlutenFree(false);
@@ -284,8 +279,7 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add",
       unit,
       costPerUnit: costPerUnit,
       supplier: supplier.trim() || undefined,
-      currentStock: currentStock || "0",
-      minimumStock: minimumStock || "0",
+      ...(mode === "add" ? { currentStock: "0", minimumStock: "0", expiryDate: undefined } : {}),
       allergens: allergens,
       isVegan,
       isGlutenFree,
@@ -299,7 +293,6 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add",
       fatPer100g: fatPer100g ? fatPer100g : undefined,
       carbsPer100g: carbsPer100g ? carbsPer100g : undefined,
       fiberPer100g: fiberPer100g ? fiberPer100g : undefined,
-      expiryDate: expiryDate ? new Date(expiryDate) : undefined,
     });
   };
 
@@ -624,43 +617,6 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add",
                   data-testid="input-fiber"
                 />
               </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-4">
-            <div>
-              <Label htmlFor="currentStock">{t("ingredientForm.currentStock")}</Label>
-              <Input
-                id="currentStock"
-                type="number"
-                step="0.1"
-                value={currentStock}
-                onChange={(e) => setCurrentStock(e.target.value)}
-                placeholder="25.5"
-                data-testid="input-current-stock"
-              />
-            </div>
-            <div>
-              <Label htmlFor="minimumStock">{t("ingredientForm.minimumStock")}</Label>
-              <Input
-                id="minimumStock"
-                type="number"
-                step="0.1"
-                value={minimumStock}
-                onChange={(e) => setMinimumStock(e.target.value)}
-                placeholder="5.0"
-                data-testid="input-minimum-stock"
-              />
-            </div>
-            <div>
-              <Label htmlFor="expiryDate">{t("ingredientForm.expiryDate")}</Label>
-              <Input
-                id="expiryDate"
-                type="date"
-                value={expiryDate}
-                onChange={(e) => setExpiryDate(e.target.value)}
-                data-testid="input-expiry-date"
-              />
             </div>
           </div>
 

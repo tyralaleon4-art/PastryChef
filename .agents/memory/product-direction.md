@@ -22,8 +22,10 @@ accounts are the delivery mechanism.
   editable by every authenticated user. Keep recipes, inventory logs, and
   production plans isolated to their owning account.
 - Owner communicates in Polish — respond in simple Polish.
-- Keep the premium visual identity (cream palette, dark sidebar
-  with gold accents, Playfair Display headings). Don't reintroduce the old
-  generic green/purple styling.
+- Keep the chocolate-and-cream identity described in replit.md. Don't reintroduce
+  the former gold accents or Playfair Display headings.
+- Keep stock, stock thresholds and expiry out of the ingredients catalog and form.
+  **Why:** the user wants a pricing and supplier catalog without deleting any
+  existing PostgreSQL columns or tables on Render.
 - Don't ship non-functional UI (e.g. settings toggles that only write
   localStorage and do nothing) — it reads as unfinished for a paid product.
