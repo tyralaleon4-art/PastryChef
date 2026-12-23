@@ -36,6 +36,6 @@ test("costs scale to grams and kg; archive excluded from active KPI, included in
   assert.equal(report.archived[0].cost, 5);
   assert.equal(report.frequent[0].count, 3);
   assert.equal(report.average, 35 / 3);
-  assert.deepEqual(report.ranking.map(r => [r.name,r.totalCost,r.costPerKg,r.price]), [["Krem",10,20,80],["Mus",10,10,40],["Tort",5,5,20]]);
+  assert.deepEqual(report.ranking.map(r => [r.name,r.totalCost,r.costPerKg]), [["Krem",10,20],["Mus",10,10],["Tort",5,5]]);
   assert.deepEqual(report.missing.map(r => [r.ingredient.name,r.count,r.missingSupplier,r.missingPrice]), [["Śmietanka 36%",3,true,false],["Maliny",2,false,true]]);
 });

@@ -30,7 +30,7 @@ export function analyzeRecipes(recipes: RecipeWithDetails[], ingredients: Ingred
   const ranking = recipes.map(recipe => {
     recipeIngredients(recipe, byId).forEach((_, id) => usage.set(id, (usage.get(id) ?? 0) + 1));
     const { totalCost, totalWeightKg, costPerKg } = calculateRecipeMetrics(recipe, byId);
-    return { id: recipe.id, name: recipe.name, category: recipe.category?.name, totalCost, totalWeightKg, costPerKg, price: costPerKg / 0.25 };
+    return { id: recipe.id, name: recipe.name, category: recipe.category?.name, totalCost, totalWeightKg, costPerKg };
   }).sort((a, b) => b.costPerKg - a.costPerKg);
   const rates = new Map(ranking.map(r => [r.id, r.costPerKg]));
   const used = ingredients.filter(i => usage.has(i.id)).map(ingredient => ({

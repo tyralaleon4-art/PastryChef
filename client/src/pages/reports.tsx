@@ -133,13 +133,11 @@ export default function Reports() {
                   <TableHead>{recipe}</TableHead><TableHead>{t("ingredients.category")}</TableHead>
                   <TableHead className="text-right">{tr("Waga (kg)", "Weight (kg)")}</TableHead>
                   {sortHead("totalCost", cost)}{sortHead("costPerKg", tr("Koszt/kg (PLN)", "Cost/kg (PLN)"))}
-                  <TableHead className="text-right">{tr("Sugerowana cena/kg (PLN)", "Suggested price/kg (PLN)")}<br/>Food Cost <span className="tabular-nums">25%</span></TableHead>
                 </TableRow></TableHeader>
                 <TableBody>{sorted.map(r => <TableRow key={r.id}>
                   <TableCell className="font-medium">{r.name}</TableCell><TableCell>{r.category || "—"}</TableCell>
                   <TableCell className={numeric}>{r.totalWeightKg.toFixed(3)}</TableCell>
                   <TableCell className={numeric}>{number(r.totalCost)}</TableCell><TableCell className={numeric}>{number(r.costPerKg)}</TableCell>
-                  <TableCell className={`${numeric} text-secondary font-medium`}>{number(r.price)}</TableCell>
                 </TableRow>)}</TableBody>
               </Table>}
             </Panel>
