@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import IngredientCategoryDialog from "./ingredient-category-dialog";
 import { useI18n } from "@/i18n";
 import type { InsertIngredient, IngredientCategory, IngredientWithStock } from "@shared/schema";
+import type { IngredientSuggestion } from "@shared/ingredient-similarity";
 
 const POLISH_ALLERGENS = [
   "Gluten",
@@ -35,9 +36,10 @@ interface AddIngredientDialogProps {
   trigger?: React.ReactNode;
   ingredient?: IngredientWithStock; // For editing existing ingredient
   mode?: "add" | "edit";
+  onUseExisting?: (ingredient: IngredientSuggestion) => void;
 }
 
-export default function AddIngredientDialog({ trigger, ingredient, mode = "add" }: AddIngredientDialogProps) {
+export default function AddIngredientDialog({ trigger, ingredient, mode = "add", onUseExisting }: AddIngredientDialogProps) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [categoryId, setCategoryId] = useState("");
@@ -62,6 +64,37 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add" 
   const { toast } = useToast();
   const { t } = useI18n();
   const queryClient = useQueryClient();
+  const unit = mode === "edit" && ingredient ? ingredient.unit : "kg";
+  const similarityInput = JSON.stringify({
+    name: name.trim(), unit, supplier: supplier.trim(),
+    ...(mode === "edit" && ingredient ? { excludeId: ingredient.id } : {}),
+  });
+  const [debouncedInput, setDebouncedInput] = useState(similarityInput);
+  const [acknowledgedInput, setAcknowledgedInput] = useState<string | null>(null);
+  const [isChecking, setIsChecking] = useState(false);
+  useEffect(() => {
+    const timeout = setTimeout(() => setDebouncedInput(similarityInput), 300);
+    return () => clearTimeout(timeout);
+  }, [similarityInput]);
+  useEffect(() => {
+    setAcknowledgedInput(null);
+  }, [similarityInput, open]);
+
+  const suggestionOptions = (input: string) => ({
+    queryKey: ["/api/ingredients/similar", input],
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<IngredientSuggestion[]> => {
+      const params = new URLSearchParams(JSON.parse(input));
+      const response = await fetch(`/api/ingredients/similar?${params}`, { credentials: "include", signal });
+      if (!response.ok) throw new Error("Similarity lookup failed");
+      return response.json();
+    },
+    staleTime: 0,
+  });
+  const suggestionsQuery = useQuery({
+    ...suggestionOptions(debouncedInput),
+    enabled: open && JSON.parse(debouncedInput).name.length >= 2 && debouncedInput === similarityInput,
+  });
+  const suggestions = debouncedInput === similarityInput ? suggestionsQuery.data || [] : [];
 
   const { data: categories = [] } = useQuery<IngredientCategory[]>({
     queryKey: ["/api/ingredient-categories"],
@@ -149,7 +182,7 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add" 
       setSupplier(ingredient.supplier || "");
       setCurrentStock(ingredient.currentStock || "0");
       setMinimumStock(ingredient.minimumStock || "0");
-      setExpiryDate(ingredient.expiryDate ? ingredient.expiryDate.toISOString().split('T')[0] : "");
+      setExpiryDate(ingredient.expiryDate ? new Date(ingredient.expiryDate).toISOString().split('T')[0] : "");
       setAllergens(ingredient.allergens || []);
       setIsVegan(ingredient.isVegan || false);
       setIsGlutenFree(ingredient.isGlutenFree || false);
@@ -164,7 +197,7 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add" 
     } else if (mode === "add") {
       resetForm();
     }
-  }, [ingredient, mode]);
+  }, [ingredient, mode, open]);
 
   const createIngredient = useMutation({
     mutationFn: async (ingredientData: InsertIngredient) => {
@@ -179,6 +212,7 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add" 
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/ingredients"] });
       queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ingredients/similar"] });
       setOpen(false);
       resetForm();
       toast({
@@ -226,14 +260,28 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add" 
     );
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !costPerUnit.trim()) return;
+    if (!name.trim() || !costPerUnit.trim() || isChecking || createIngredient.isPending) return;
+    // Always check the current values, even when the user submits before debounce.
+    if (name.trim().length >= 2) {
+      setIsChecking(true);
+      try {
+        const matches = await queryClient.fetchQuery(suggestionOptions(similarityInput));
+        setDebouncedInput(similarityInput);
+        if (matches.length && acknowledgedInput !== similarityInput) return;
+      } catch {
+        toast({ title: t("common.error"), description: t("ingredientSimilarity.failed"), variant: "destructive" });
+        return;
+      } finally {
+        setIsChecking(false);
+      }
+    }
     
     createIngredient.mutate({
       name: name.trim(),
       categoryId: categoryId && categoryId !== "none" ? categoryId : undefined,
-      unit: "kg", // Default to kg as requested (price per kg)
+      unit,
       costPerUnit: costPerUnit,
       supplier: supplier.trim() || undefined,
       currentStock: currentStock || "0",
@@ -277,10 +325,10 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add" 
           <Button 
             type="submit" 
             form="ingredient-form"
-            disabled={createIngredient.isPending || !name.trim() || !costPerUnit.trim()}
+            disabled={isChecking || createIngredient.isPending || !name.trim() || !costPerUnit.trim()}
             data-testid="button-save-ingredient"
           >
-            {createIngredient.isPending 
+            {isChecking ? t("ingredientSimilarity.checking") : createIngredient.isPending
               ? (mode === "edit" ? t("common.saving") : t("ingredientForm.adding"))
               : (mode === "edit" ? t("ingredientForm.update") : t("ingredients.add"))
             }
@@ -289,6 +337,7 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add" 
       }
     >
       <form id="ingredient-form" onSubmit={handleSubmit} className="space-y-3">
+        <fieldset disabled={isChecking || createIngredient.isPending} className="space-y-3 min-w-0">
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label htmlFor="name">{t("ingredientForm.name")}</Label>
@@ -365,6 +414,54 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add" 
               />
             </div>
           </div>
+
+          {open && name.trim().length >= 2 && (
+            <div aria-live="polite">
+              {(suggestionsQuery.isFetching || debouncedInput !== similarityInput) && (
+                <p className="text-sm text-muted-foreground">{t("ingredientSimilarity.checking")}</p>
+              )}
+              {suggestionsQuery.isError && debouncedInput === similarityInput && (
+                <p role="alert" className="text-sm text-destructive">{t("ingredientSimilarity.failed")}</p>
+              )}
+              {suggestions.length > 0 && (
+                <section className="rounded-md border border-amber-300 bg-amber-50 p-3 space-y-3" data-testid="ingredient-suggestions">
+                  <h3 className="font-medium">{t("ingredientSimilarity.title")}</h3>
+                  <p className="text-sm">{t("ingredientSimilarity.description")}</p>
+                  {suggestions.map(existing => (
+                    <div key={existing.id} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+                      <div className="min-w-0 break-words text-sm">
+                        <p className="font-medium">{existing.name}</p>
+                        <p>{t("ingredientSimilarity.unit")}: {existing.unit} · {t("ingredients.supplier")}: {existing.supplier || t("ingredientSimilarity.noSupplier")}</p>
+                        <p className="text-muted-foreground">
+                          {t(existing.sameUnit ? "ingredientSimilarity.sameUnit" : "ingredientSimilarity.differentUnit")}
+                          {" · "}
+                          {t(existing.sameSupplier ? "ingredientSimilarity.sameSupplier" : "ingredientSimilarity.differentSupplier")}
+                        </p>
+                      </div>
+                      <Button type="button" variant="outline" disabled={isChecking || createIngredient.isPending}
+                        data-testid={`use-existing-ingredient-${existing.id}`}
+                        onClick={() => {
+                          onUseExisting?.(existing);
+                          setOpen(false);
+                          toast({ title: t("ingredientSimilarity.selected"), description: t("ingredientSimilarity.selectedDescription", { name: existing.name }) });
+                        }}>
+                        {t("ingredientSimilarity.useExisting")}
+                      </Button>
+                    </div>
+                  ))}
+                  <div className="flex items-start gap-2">
+                    <Checkbox id={`separate-ingredient-${ingredient?.id || "new"}`}
+                      checked={acknowledgedInput === similarityInput}
+                      onCheckedChange={checked => setAcknowledgedInput(checked === true ? similarityInput : null)}
+                      data-testid="confirm-separate-ingredient" />
+                    <Label htmlFor={`separate-ingredient-${ingredient?.id || "new"}`} className="text-sm leading-normal">
+                      {t("ingredientSimilarity.saveSeparate")}
+                    </Label>
+                  </div>
+                </section>
+              )}
+            </div>
+          )}
 
           {/* Allergens & Dietary Properties */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -567,6 +664,7 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add" 
             </div>
           </div>
 
+        </fieldset>
         </form>
     </ResponsiveDialog>
   );

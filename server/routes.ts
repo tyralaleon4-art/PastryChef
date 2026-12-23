@@ -375,6 +375,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Register before /:id so "similar" is not interpreted as an ingredient ID.
+  app.get("/api/ingredients/similar", requireAuth, async (req, res) => {
+    try {
+      const input = z.object({
+        name: z.string().trim().min(2).max(200),
+        unit: z.string().trim().min(1).max(40),
+        supplier: z.string().trim().max(200).optional(),
+        excludeId: z.string().uuid().optional(),
+      }).parse(req.query);
+      res.json(await storage.getSimilarIngredients(input));
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid similarity query", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to find similar ingredients" });
+    }
+  });
+
   app.get("/api/ingredients/:id", requireAuth, async (req, res) => {
     try {
       const { id } = req.params;

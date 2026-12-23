@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import Sidebar from "@/components/layout/sidebar";
@@ -19,6 +19,7 @@ import type { IngredientWithStock } from "@shared/schema";
 
 export default function Ingredients() {
   const [search, setSearch] = useState("");
+  const [selectedExistingId, setSelectedExistingId] = useState<string | null>(null);
   const [dietaryFilters, setDietaryFilters] = useState({
     vegan: false,
     glutenFree: false,
@@ -28,6 +29,21 @@ export default function Ingredients() {
   const { toast } = useToast();
   const { t } = useI18n();
   const queryClient = useQueryClient();
+  const useExistingIngredient = (ingredient: { id: string; name: string }) => {
+    setSelectedExistingId(ingredient.id);
+    setSearch(ingredient.name);
+    setDietaryFilters({ vegan: false, glutenFree: false, lactoseFree: false });
+  };
+  useEffect(() => {
+    if (!selectedExistingId) return;
+    // The catalog has separate mobile and desktop views; scroll to the visible one.
+    const timeout = setTimeout(() => {
+      const entry = Array.from(document.querySelectorAll<HTMLElement>("[data-ingredient-id]"))
+        .find(element => element.dataset.ingredientId === selectedExistingId && element.getClientRects().length);
+      entry?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }, 100);
+    return () => clearTimeout(timeout);
+  }, [selectedExistingId, search]);
 
   const { data: ingredients = [], isLoading } = useQuery<IngredientWithStock[]>({
     queryKey: ["/api/ingredients"],
@@ -125,7 +141,7 @@ export default function Ingredients() {
                   <><Sparkles size={16} className="mr-2 text-amber-500" />{t("ingredients.aiNutrition")}</>
                 )}
               </Button>
-              <AddIngredientDialog />
+              <AddIngredientDialog onUseExisting={useExistingIngredient} />
             </div>
           }
         />
@@ -197,7 +213,7 @@ export default function Ingredients() {
               <p className="text-muted-foreground text-sm mt-2">
                 {search ? t("ingredients.adjustSearch") : t("ingredients.addFirst")}
               </p>
-              <AddIngredientDialog 
+              <AddIngredientDialog onUseExisting={useExistingIngredient}
                 trigger={
                   <Button className="mt-4" data-testid="button-create-first-ingredient">
                     <Plus size={16} className="mr-2" />
@@ -211,7 +227,7 @@ export default function Ingredients() {
               {/* Mobile Card Layout */}
               <div className="block md:hidden space-y-4">
                 {filteredIngredients.map((ingredient) => (
-                  <Card key={ingredient.id} className="p-4" data-testid={`ingredient-card-${ingredient.id}`}>
+                  <Card key={ingredient.id} className={`p-4 ${selectedExistingId === ingredient.id ? "ring-2 ring-primary" : ""}`} data-ingredient-id={ingredient.id} data-testid={`ingredient-card-${ingredient.id}`}>
                     <div className="space-y-3">
                       {/* Ingredient Header */}
                       <div className="flex items-start justify-between">
@@ -293,6 +309,7 @@ export default function Ingredients() {
                       {/* Actions */}
                       <div className="flex items-center space-x-2 pt-2 border-t">
                         <AddIngredientDialog
+                          onUseExisting={useExistingIngredient}
                           ingredient={ingredient}
                           mode="edit"
                           trigger={
@@ -351,7 +368,7 @@ export default function Ingredients() {
                 </TableHeader>
                 <TableBody>
                   {filteredIngredients.map((ingredient) => (
-                    <TableRow key={ingredient.id} data-testid={`ingredient-row-${ingredient.id}`}>
+                    <TableRow key={ingredient.id} className={selectedExistingId === ingredient.id ? "bg-accent ring-1 ring-primary" : ""} data-ingredient-id={ingredient.id} data-testid={`ingredient-row-${ingredient.id}`}>
                       <TableCell className="font-medium">
                         <div>
                           <div className="font-semibold">{ingredient.name}</div>
@@ -407,6 +424,7 @@ export default function Ingredients() {
                       <TableCell>
                         <div className="flex items-center space-x-1">
                           <AddIngredientDialog
+                            onUseExisting={useExistingIngredient}
                             ingredient={ingredient}
                             mode="edit"
                             trigger={

@@ -37,6 +37,7 @@ import {
 import { hasRecipeCycle } from "@shared/recipeMetrics";
 import { db } from "./db";
 import { eq, ilike, and, lt, desc, asc, sql, inArray } from "drizzle-orm";
+import { findSimilarIngredients, type IngredientSuggestion } from "@shared/ingredient-similarity";
 
 export interface IStorage {
   // Users
@@ -62,6 +63,7 @@ export interface IStorage {
 
   // Ingredients (shared across all users; userId records the creator)
   getIngredients(userId: string, search?: string): Promise<IngredientWithStock[]>;
+  getSimilarIngredients(input: { name: string; unit: string; supplier?: string; excludeId?: string }): Promise<IngredientSuggestion[]>;
   getIngredient(id: string, userId: string): Promise<Ingredient | undefined>;
   createIngredient(ingredient: InsertIngredient, userId: string): Promise<Ingredient>;
   updateIngredient(id: string, ingredient: Partial<InsertIngredient>, userId: string): Promise<Ingredient | undefined>;
@@ -261,6 +263,14 @@ export class DatabaseStorage implements IStorage {
     const [category] = await db.select({ id: categories.id }).from(categories)
       .where(and(eq(categories.id, categoryId), eq(categories.userId, userId)));
     if (!category) throw new Error("Recipe category does not belong to user");
+  }
+
+  async getSimilarIngredients(input: { name: string; unit: string; supplier?: string; excludeId?: string }): Promise<IngredientSuggestion[]> {
+    // Shared catalog only: never join recipes, account information or inventory logs.
+    const candidates = await db.select({
+      id: ingredients.id, name: ingredients.name, unit: ingredients.unit, supplier: ingredients.supplier,
+    }).from(ingredients);
+    return findSimilarIngredients(candidates, input);
   }
 
   async getIngredients(_userId: string, search?: string): Promise<IngredientWithStock[]> {
