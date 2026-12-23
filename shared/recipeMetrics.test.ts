@@ -182,3 +182,25 @@ test("nutrition scales nested batches, counts repeated uses and ignores back edg
     per100g: { calories: 200, protein: 4, fat: 10, carbs: 21, fiber: 2 },
   });
 });
+
+test("packaging and overhead are added once before pricing, VAT and portioning", () => {
+  const result = calculatePricing({ totalCost: 50, packagingCost: 7.25, overheadCost: 12.75,
+    portions: 10, targetFoodCostPercent: 25, vatRatePercent: 8 });
+  assert.equal(result.totalProductionCost, 70);
+  assert.equal(result.costPerPortion, 7);
+  assert.equal(result.suggestedNetTotal, 280);
+  assert.equal(result.suggestedNetPerPortion, 28);
+  assert.equal(result.suggestedGrossTotal.toFixed(2), "302.40");
+  assert.equal(result.suggestedGrossPerPortion.toFixed(2), "30.24");
+  assert.equal(result.profitTotal, 210);
+  assert.equal(result.profitPerPortion, 21);
+});
+
+test("zero extras preserve original pricing; extras work without ingredient costs", () => {
+  const params = { totalCost: 10, portions: 1, targetFoodCostPercent: 50, vatRatePercent: 0 };
+  assert.deepEqual(calculatePricing(params), calculatePricing({ ...params, packagingCost: 0, overheadCost: 0 }));
+  const result = calculatePricing({ ...params, totalCost: 0, overheadCost: 15 });
+  assert.equal(result.totalProductionCost, 15);
+  assert.equal(result.suggestedGrossTotal, 30);
+  assert.equal(result.profitPerPortion, 15);
+});

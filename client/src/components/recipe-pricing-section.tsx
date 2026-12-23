@@ -21,16 +21,25 @@ export default function RecipePricingSection({
   const [vatRate, setVatRate] = useState("8");
   const [portions, setPortions] = useState(String(Math.max(1, defaultPortions)));
 
+  const [packaging, setPackaging] = useState("0");
+  const [overhead, setOverhead] = useState("0");
   const pricing = useMemo(() => {
     return calculatePricing({
       totalCost,
+      packagingCost: Number(packaging),
+      overheadCost: Number(overhead),
       portions: Math.max(1, parseInt(portions, 10) || 1),
       targetFoodCostPercent: parseFloat(targetFoodCost) || 0,
       vatRatePercent: parseFloat(vatRate) || 0,
     });
-  }, [totalCost, portions, targetFoodCost, vatRate]);
+  }, [totalCost, packaging, overhead, portions, targetFoodCost, vatRate]);
 
-  const portionsNum = Math.max(1, parseInt(portions, 10) || 1);
+  const rows = [
+    { label: isPl ? "Koszt wytworzenia" : "Production cost", total: pricing.totalProductionCost, unit: pricing.costPerPortion, id: "pricing-cost-per-portion" },
+    { label: isPl ? "Cena netto" : "Net price", total: pricing.suggestedNetTotal, unit: pricing.suggestedNetPerPortion, id: "pricing-net-price" },
+    { label: isPl ? "Cena brutto" : "Gross price", total: pricing.suggestedGrossTotal, unit: pricing.suggestedGrossPerPortion, id: "pricing-gross-price" },
+    { label: isPl ? "Zysk" : "Profit", total: pricing.profitTotal, unit: pricing.profitPerPortion, id: "pricing-profit-per-portion" },
+  ];
 
   return (
     <div className="rounded-lg border border-border bg-muted/40 p-4 space-y-4" data-testid="recipe-pricing-section">
@@ -41,7 +50,7 @@ export default function RecipePricingSection({
         </h4>
       </div>
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-3 items-end gap-2">
         <div>
           <Label htmlFor="pricing-food-cost" className="text-xs">
             {isPl ? "Docelowy Food Cost %" : "Target Food Cost %"}
@@ -54,7 +63,7 @@ export default function RecipePricingSection({
             step="1"
             value={targetFoodCost}
             onChange={(e) => setTargetFoodCost(e.target.value)}
-            className="mt-1 bg-background"
+            className="mt-1 bg-background tabular-nums"
             data-testid="input-target-food-cost"
           />
         </div>
@@ -64,10 +73,10 @@ export default function RecipePricingSection({
             {isPl ? "Stawka VAT" : "VAT Rate"}
           </Label>
           <Select value={vatRate} onValueChange={setVatRate}>
-            <SelectTrigger id="pricing-vat" className="mt-1 bg-background" data-testid="select-vat-rate">
+            <SelectTrigger id="pricing-vat" className="mt-1 bg-background tabular-nums" data-testid="select-vat-rate">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="tabular-nums">
               <SelectItem value="8">8%</SelectItem>
               <SelectItem value="23">23%</SelectItem>
               <SelectItem value="0">0%</SelectItem>
@@ -86,61 +95,58 @@ export default function RecipePricingSection({
             step="1"
             value={portions}
             onChange={(e) => setPortions(e.target.value)}
-            className="mt-1 bg-background"
+            className="mt-1 bg-background tabular-nums"
             data-testid="input-pricing-portions"
           />
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        <div className="rounded-md bg-background border border-border/60 p-2.5 text-center">
-          <p className="text-[11px] text-muted-foreground">
-            {isPl ? "Koszt / porcję" : "Cost / portion"}
-          </p>
-          <p className="tabular-nums font-bold text-sm text-foreground mt-0.5" data-testid="pricing-cost-per-portion">
-            {pricing.costPerPortion.toFixed(2)} PLN
-          </p>
+      <fieldset className="space-y-2">
+        <legend className="text-xs font-semibold">
+          {isPl ? "Koszty całego wyrobu (PLN)" : "Costs for the whole batch (PLN)"}
+        </legend>
+        <div className="flex items-center justify-between gap-2 text-sm">
+          {isPl ? "Surowce" : "Ingredients"}
+          <span className="tabular-nums pr-3" data-testid="pricing-ingredients">{totalCost.toFixed(2)}</span>
         </div>
+        {[
+          { id: "packaging", label: isPl ? "Opakowanie" : "Packaging", value: packaging, set: setPackaging },
+          { id: "overhead", label: isPl ? "Koszty dodatkowe" : "Overheads", value: overhead, set: setOverhead },
+        ].map(({ id, label, value, set }) => (
+          <div key={id} className="flex items-center justify-between gap-2">
+            <Label htmlFor={`pricing-${id}`}>{label}</Label>
+            <Input id={`pricing-${id}`} data-testid={`input-${id}-cost`} type="number" inputMode="decimal"
+              min="0" step="0.01" placeholder="0.00" value={value}
+              onFocus={event => event.target.select()}
+              onChange={event => set(Number(event.target.value) < 0 ? "0" : event.target.value)}
+              className="h-9 w-28 bg-card tabular-nums text-right" />
+          </div>
+        ))}
+        <p className="text-xs text-muted-foreground">
+          {isPl ? "Dolicz np. robociznę, prąd i koszty stałe. Podany procent dotyczy pełnego kosztu wytworzenia."
+            : "Include labour, electricity and fixed costs. The target percentage applies to the full production cost."}
+        </p>
+      </fieldset>
 
-        <div className="rounded-md bg-background border border-border/60 p-2.5 text-center">
-          <p className="text-[11px] text-muted-foreground">
-            {isPl ? "Cena netto" : "Net price"}
-          </p>
-          <p className="tabular-nums font-bold text-sm text-foreground mt-0.5" data-testid="pricing-net-price">
-            {pricing.suggestedNetPerPortion.toFixed(2)} PLN
-          </p>
-          {portionsNum > 1 && (
-            <p className="text-[10px] text-muted-foreground">
-              {isPl ? "całość:" : "total:"} {pricing.suggestedNetTotal.toFixed(2)} PLN
-            </p>
-          )}
-        </div>
-
-        <div className="rounded-md bg-secondary/10 border border-secondary/30 p-2.5 text-center">
-          <p className="text-[11px] text-muted-foreground">
-            {isPl ? `Cena brutto (${vatRate}% VAT)` : `Gross price (${vatRate}% VAT)`}
-          </p>
-          <p className="tabular-nums font-bold text-sm text-secondary mt-0.5" data-testid="pricing-gross-price">
-            {pricing.suggestedGrossPerPortion.toFixed(2)} PLN
-          </p>
-          {portionsNum > 1 && (
-            <p className="text-[10px] text-muted-foreground">
-              {isPl ? "całość:" : "total:"} {pricing.suggestedGrossTotal.toFixed(2)} PLN
-            </p>
-          )}
-        </div>
-
-        <div className="rounded-md bg-success-soft border border-success/20 p-2.5 text-center">
-          <p className="text-[11px] text-success">
-            {isPl ? "Zysk netto / porcję" : "Net profit / portion"}
-          </p>
-          <p className="tabular-nums font-bold text-sm text-success mt-0.5" data-testid="pricing-profit-per-portion">
-            {pricing.profitPerPortion.toFixed(2)} PLN
-          </p>
-          <p className="text-[10px] text-success">
-            {isPl ? "całość:" : "total:"} {pricing.profitTotal.toFixed(2)} PLN
-          </p>
-        </div>
+      <div className="overflow-x-auto rounded-lg border border-border/80 bg-card">
+        <table className="w-full text-xs sm:text-sm">
+          <thead className="text-muted-foreground">
+            <tr>
+              <th className="p-2 text-left font-medium">PLN</th>
+              <th className="p-2 text-right font-medium">{isPl ? "Całość" : "Total"}</th>
+              <th className="p-2 text-right font-medium">{isPl ? "Na porcję" : "Per portion"}</th>
+            </tr>
+          </thead>
+          <tbody aria-live="polite">
+            {rows.map(row => (
+              <tr key={row.id} className="border-t border-border/60 last:bg-success-soft last:text-success last:font-semibold">
+                <th scope="row" className="p-2 text-left font-medium">{row.label}</th>
+                <td className="tabular-nums p-2 text-right">{row.total.toFixed(2)}</td>
+                <td className="tabular-nums p-2 text-right" data-testid={row.id}>{row.unit.toFixed(2)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   );

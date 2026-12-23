@@ -98,7 +98,7 @@ export default function RecipeScaleDialog({
         original: "Początkowo",
         scaled: "Po przeskalowaniu",
         percentage: "Procent",
-        estimatedCost: "Szacowany koszt:",
+        estimatedCost: "Koszt surowców:",
         unableToCalculate: "Nie można obliczyć skalowania tej receptury.",
         unableToCalculateHint: "Sprawdź dane składników lub dodaj do receptury całkowitą wagę wydajności.",
         unknownIngredient: "Nieznany składnik",
@@ -153,7 +153,7 @@ export default function RecipeScaleDialog({
         original: "Original",
         scaled: "Scaled",
         percentage: "Percentage",
-        estimatedCost: "Estimated cost:",
+        estimatedCost: "Ingredient cost:",
         unableToCalculate: "Unable to calculate scaling for this recipe.",
         unableToCalculateHint: "Please check the ingredient data or add a total yield weight to the recipe.",
         unknownIngredient: "Unknown ingredient",
@@ -854,12 +854,11 @@ export default function RecipeScaleDialog({
             </div>
 
             {/* Food Cost & VAT Pricing Calculator for Scaled Recipe */}
-            {totalCost > 0 && (
-              <RecipePricingSection
-                totalCost={totalCost}
-                defaultPortions={selectedRecipe?.servings || 1}
-              />
-            )}
+            <RecipePricingSection
+              key={selectedRecipeId}
+              totalCost={totalCost}
+              defaultPortions={selectedRecipe?.servings || 1}
+            />
           </div>
         )}
 

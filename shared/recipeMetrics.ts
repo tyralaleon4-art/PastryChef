@@ -233,6 +233,7 @@ export function calculatePanScaleFactor(baseDiameterCm: number, targetDiameterCm
 }
 
 export interface PricingCalculation {
+  totalProductionCost: number;
   costPerPortion: number;
   suggestedNetTotal: number;
   suggestedNetPerPortion: number;
@@ -244,25 +245,29 @@ export interface PricingCalculation {
 
 export function calculatePricing(params: {
   totalCost: number;
+  packagingCost?: number;
+  overheadCost?: number;
   portions: number;
   targetFoodCostPercent: number;
   vatRatePercent: number;
 }): PricingCalculation {
-  const totalCost = Math.max(0, Number(params.totalCost) || 0);
+  const cost = (amount = 0) => Number.isFinite(amount) ? Math.max(0, amount) : 0;
+  const totalProductionCost = cost(params.totalCost) + cost(params.packagingCost) + cost(params.overheadCost);
   const portions = Math.max(1, Number(params.portions) || 1);
   const foodCostPct = Number(params.targetFoodCostPercent);
   const vatRate = Math.max(0, Number(params.vatRatePercent) || 0);
 
-  const costPerPortion = totalCost / portions;
-  const suggestedNetTotal = foodCostPct > 0 ? totalCost / (foodCostPct / 100) : 0;
+  const costPerPortion = totalProductionCost / portions;
+  const suggestedNetTotal = foodCostPct > 0 ? totalProductionCost / (foodCostPct / 100) : 0;
   const suggestedNetPerPortion = suggestedNetTotal / portions;
   const vatMultiplier = 1 + vatRate / 100;
   const suggestedGrossTotal = suggestedNetTotal * vatMultiplier;
   const suggestedGrossPerPortion = suggestedNetPerPortion * vatMultiplier;
-  const profitTotal = suggestedNetTotal - totalCost;
+  const profitTotal = suggestedNetTotal - totalProductionCost;
   const profitPerPortion = suggestedNetPerPortion - costPerPortion;
 
   return {
+    totalProductionCost,
     costPerPortion,
     suggestedNetTotal,
     suggestedNetPerPortion,
