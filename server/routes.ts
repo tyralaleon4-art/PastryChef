@@ -44,6 +44,10 @@ const accessFields = z.object({
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  app.use("/api/auth", (_req, res, next) => {
+    res.set("Cache-Control", "private, no-store");
+    next();
+  });
   registerDemo(app);
   app.use("/api", (req, res, next) => {
     if (/^\/(auth|public)(\/|$)/i.test(req.path)) return next();
@@ -127,6 +131,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/auth/logout", (req, res) => {
     req.session.destroy(error => {
       if (error) return res.status(500).json({message:"Logout failed"});
+      res.clearCookie("connect.sid", { path: "/", httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" });
       res.json({ message: "Logged out" });
     });
   });

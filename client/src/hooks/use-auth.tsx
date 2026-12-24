@@ -1,30 +1,8 @@
 import type { SubscriptionStatus } from "@shared/subscription";
-import { createContext, useContext, useState, useCallback, ReactNode } from "react";
+import { createContext, useContext, useState, useCallback, useEffect, useSyncExternalStore, ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "@/hooks/use-toast";
+import { finishLogout, logoutState, setLogoutState, subscribeLogout } from "./logout-state";
 import { apiRequest, getQueryFn } from "@/lib/queryClient";
-
-// Do not restore a session after an offline sign-out. Retry before the next auth request.
-const pendingKey = "pastry-logout-pending";
-let pending = false;
-let closing: Promise<void> | undefined;
-function markPending(value: boolean) {
-  pending = value;
-  try {
-    if (value) localStorage.setItem(pendingKey, "1");
-    else localStorage.removeItem(pendingKey);
-  } catch { /* In-memory state still protects this tab. */ }
-}
-async function finishLogout() {
-  if (closing) return closing;
-  if (!pending) {
-    try { if (!localStorage.getItem(pendingKey)) return; } catch { return; }
-  }
-  closing = apiRequest("POST", "/api/auth/logout")
-    .then(() => markPending(false))
-    .finally(() => { closing = undefined; });
-  return closing;
-}
 
 export interface User {
   id: string;
@@ -48,6 +26,7 @@ interface AuthContextType {
   login: (username: string, password: string) => Promise<void>;
   register: (username: string, password: string, email?: string, displayName?: string) => Promise<void>;
   startDemo: (language?: "pl" | "en") => Promise<void>;
+  pendingLogout: "en" | "pl" | null;
   logout: () => Promise<void>;
 }
 
@@ -57,15 +36,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [showIntro, setShowIntro] = useState(false);
   const finishIntro = useCallback(() => setShowIntro(false), []);
+  const state = useSyncExternalStore(subscribeLogout, logoutState);
+  const pendingLogout = state && state !== 'done' ? (state === 'en' ? 'en' : 'pl') : null;
+  const clearAccount = useCallback(() => {
+    finishIntro();
+    void queryClient.cancelQueries();
+    queryClient.removeQueries({ predicate: q => q.queryKey[0] !== "/api/auth/me" });
+    queryClient.getMutationCache().clear();
+    queryClient.setQueryData(["/api/auth/me"], null);
+  }, [queryClient, finishIntro]);
+
+  useEffect(() => {
+    if (state) clearAccount();
+    if (!pendingLogout) return;
+    const retry = () => { void finishLogout().catch(() => { /* Keep pending screen until confirmed. */ }); };
+    retry();
+    const timer = window.setInterval(retry, 15000);
+    window.addEventListener('online', retry);
+    window.addEventListener('pageshow', retry);
+    document.addEventListener('visibilitychange', retry);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('online', retry);
+      window.removeEventListener('pageshow', retry);
+      document.removeEventListener('visibilitychange', retry);
+    };
+  }, [state, pendingLogout, clearAccount]);
+
   const enter = (account: User) => {
     setShowIntro(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    void queryClient.cancelQueries({ queryKey: ["/api/auth/me"] });
     queryClient.setQueryData(["/api/auth/me"], account);
+    setLogoutState(null);
   };
 
   const { data: user, isLoading } = useQuery<User | null>({
     queryKey: ["/api/auth/me"],
+    enabled: !state,
     queryFn: async context => {
-      try { await finishLogout(); } catch { return null; }
+      if (logoutState()) return null;
       return getQueryFn<User | null>({ on401: "returnNull" })(context);
     },
     retry: false,
@@ -122,28 +131,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = async () => {
-    markPending(true);
-    finishIntro();
-    await queryClient.cancelQueries();
-    queryClient.removeQueries({ predicate: q => q.queryKey[0] !== "/api/auth/me" });
-    queryClient.getMutationCache().clear();
-    queryClient.setQueryData(["/api/auth/me"], null);
-    try {
-      await finishLogout();
-    } catch {
-      toast({ variant: "destructive", title: user?.language === "en"
-        ? "Signed out locally. Reconnect and refresh to end the server session."
-        : "Wylogowano lokalnie. Po odzyskaniu połączenia odśwież stronę, aby zakończyć sesję na serwerze." });
-    }
+    setLogoutState(user?.language === 'en' ? 'en' : '1');
+    clearAccount();
+    await finishLogout().catch(() => { /* Retried by the pending effect. */ });
   };
 
   return (
     <AuthContext.Provider value={{
-      user: user ?? null,
-      isLoading,
+      user: state ? null : user ?? null,
+      pendingLogout,
+      isLoading: !state && isLoading,
       showIntro,
       finishIntro,
-      isAdmin: user?.role === "admin",
+      isAdmin: !state && user?.role === "admin",
       login,
       register,
       startDemo,

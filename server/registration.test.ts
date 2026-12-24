@@ -46,7 +46,12 @@ test('public signup, session, trial, duplicates and subsequent login', async t =
       assert.ok(!('password' in user) && !('billingCustomerId' in user));
       const cookie = created.headers.get('set-cookie')!.split(';')[0];
       assert.equal((await (await call('auth/me',undefined,cookie)).json()).id,user.id);
-      assert.equal((await call('auth/logout',{},cookie)).status,200);
+      const logout = await call('auth/logout',{},cookie);
+      assert.equal(logout.status,200);
+      assert.match(logout.headers.get('set-cookie')!, /connect.sid=; Path=\/; Expires=.*1970/);
+      const signedOut = await call('auth/me',undefined,cookie);
+      assert.equal(signedOut.status,401);
+      assert.match(signedOut.headers.get('cache-control')!, /no-store/);
       const duplicate = await call('auth/register',{...form,username:'TrialUSER',email:'other@example.org'});
       assert.equal(duplicate.status,409);
       assert.equal((await duplicate.json()).code,'USERNAME_TAKEN');
@@ -56,6 +61,10 @@ test('public signup, session, trial, duplicates and subsequent login', async t =
         const response = await call('auth/register',{...optional,password:randomUUID().slice(0,6)});
         assert.equal(response.status,201);
         const account = await response.json();
+        const otherCookie = response.headers.get('set-cookie')!.split(';')[0];
+        assert.notEqual(account.id,user.id);
+        assert.equal((await (await call('auth/me',undefined,otherCookie)).json()).id,account.id);
+        assert.equal((await call('auth/me',undefined,cookie)).status,401);
         assert.equal(account.email,null);
         assert.equal(account.displayName,null);
       }

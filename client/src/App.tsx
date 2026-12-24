@@ -74,7 +74,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, EBState> {
 
 // ─── Protected Router ──────────────────────────────────────────────────────────
 function ProtectedRouter() {
-  const { user, isLoading, logout, showIntro, finishIntro } = useAuth();
+  const { user, isLoading, pendingLogout, logout, showIntro, finishIntro } = useAuth();
   const [, refresh] = useState(0);
   const [failed, setFailed] = useState(false);
   const expires = user?.subscriptionExpiresAt;
@@ -89,6 +89,16 @@ function ProtectedRouter() {
     schedule();
     return () => clearTimeout(timer);
   }, [expires]);
+
+  // Bundled here: the landing page chunk may not be available offline.
+  if (pendingLogout) {
+    return <main className="min-h-screen login-bg grid place-items-center px-6">
+      <section role="status" className="max-w-sm text-center space-y-3">
+        <h1 className="text-xl font-bold">{pendingLogout === 'en' ? 'Signed out on this device' : 'Wylogowano na tym urządzeniu'}</h1>
+        <p>{pendingLogout === 'en' ? 'Waiting for the server to confirm. We’ll retry automatically when connected.' : 'Czekamy na potwierdzenie z serwera. Po odzyskaniu połączenia automatycznie ponowimy próbę.'}</p>
+      </section>
+    </main>;
+  }
 
   if (isLoading) {
     return <PageLoader />;

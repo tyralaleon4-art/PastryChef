@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 
 export default function MobileNav() {
-  const [location, navigate] = useLocation();
+  const [location] = useLocation();
   const [open, setOpen] = useState(false);
   const { user, isAdmin, logout } = useAuth();
   const { t } = useI18n();
@@ -56,7 +56,7 @@ export default function MobileNav() {
           </div>
         </div>
 
-        <nav className="flex-1 overflow-y-auto p-3">
+        <nav className="flex-1 min-h-0 overflow-y-auto p-3">
           <ul className="space-y-1">
             {navigation.map((item) => {
               const isActive = location === item.href;
@@ -128,12 +128,9 @@ export default function MobileNav() {
             <Button
               variant="ghost"
               size="sm"
-              className="w-full min-h-[44px] justify-start bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90 font-semibold"
-              onClick={async () => {
-                await logout();
-                setOpen(false);
-                navigate("/", { replace: true });
-              }}
+              className="w-full min-h-[44px] touch-manipulation justify-start bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90 font-semibold"
+              type="button"
+              onClick={logout}
             >
               <LogOut size={15} className="mr-2" />
               {t("auth.logout")}

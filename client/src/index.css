@@ -129,6 +129,7 @@ img[width="1"][height="1"][src^="data:image/gif"] {
   body {
     --status-height: env(safe-area-inset-top, 0px);
     --app-height: calc(100vh - var(--status-height));
+    @supports (height: 100dvh) { --app-height: calc(100dvh - var(--status-height)); }
     padding-top: var(--status-height);
     padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   }
