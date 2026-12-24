@@ -363,12 +363,12 @@ export default function Recipes() {
           title={t("recipes.title")}
           subtitle={`${t("recipes.subtitle")}${filteredRecipes.length !== recipes.length ? ` (${t("recipes.filteredCount", { filtered: filteredRecipes.length, total: recipes.length })})` : ` (${recipes.length})`}`}
           action={
-            <div className="flex gap-2 flex-wrap w-full">
+            <div className="flex gap-2 flex-wrap w-full items-center">
               <PhotoImport />
               <AddRecipeDialog
                 trigger={
-                  <Button data-testid="button-add-recipe">
-                    <Plus size={16} className="mr-2" />{t("recipes.new")}
+                  <Button className="min-h-11 max-sm:grow max-sm:px-2" data-testid="button-add-recipe">
+                    <Plus size={16} />{t("recipes.new")}
                   </Button>
                 }
               />

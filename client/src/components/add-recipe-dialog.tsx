@@ -8,7 +8,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ResponsiveDialog } from "@/components/ui/responsive-dialog";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Trash2, Calculator, Layers } from "lucide-react";
+import { PhotoPanel } from "./photo-import";
+import { Camera, Plus, Trash2, Calculator, Layers } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { allergenLabels } from "@/lib/allergens";
 import { useI18n } from "@/i18n";
@@ -36,6 +37,8 @@ interface RecipeSubrecipeItem {
 
 export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRecipeDialogProps) {
   const [open, setOpen] = useState(false);
+  const [fromPhoto, setFromPhoto] = useState(false);
+  const [savingPhoto, setSavingPhoto] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [categoryId, setCategoryId] = useState("");
@@ -391,9 +394,13 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
   return (
     <ResponsiveDialog
       open={open}
-      onOpenChange={setOpen}
-      title={mode === "edit" ? t("recipeForm.edit") : t("recipeForm.add")}
-      description={t("recipeForm.dialogDescription")}
+      onOpenChange={value => {
+        if (savingPhoto) return;
+        setOpen(value);
+        if (!value) setFromPhoto(false);
+      }}
+      title={fromPhoto ? (isPl ? "Przepis ze zdjęcia" : "Recipe from photo") : mode === "edit" ? t("recipeForm.edit") : t("recipeForm.add")}
+      description={fromPhoto ? undefined : t("recipeForm.dialogDescription")}
       className="sm:max-w-3xl max-h-[90vh] overflow-y-auto"
       testId="dialog-add-recipe"
       trigger={trigger || (
@@ -402,7 +409,7 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
           {t("recipes.add")}
         </Button>
       )}
-      footer={
+      footer={!fromPhoto && (
         <div className="flex justify-end space-x-2">
           <Button type="button" variant="outline" onClick={() => setOpen(false)} data-testid="button-cancel">
             {t("common.cancel")}
@@ -419,8 +426,19 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
             }
           </Button>
         </div>
-      }
+      )}
     >
+      {fromPhoto ? (
+        <PhotoPanel saving={savingPhoto} setSaving={setSavingPhoto} close={(saved) => {
+          setFromPhoto(false);
+          if (saved) setOpen(false);
+        }} />
+      ) : <>
+      {mode === "add" && (
+        <Button type="button" variant="outline" className="mb-5 min-h-12 w-full border-secondary/50 bg-muted text-primary" data-testid="new-recipe-from-photo" disabled={createRecipe.isPending} onClick={() => setFromPhoto(true)}>
+          <Camera className="text-secondary" />{isPl ? "Wczytaj przepis ze zdjęcia" : "Import recipe from photo"}
+        </Button>
+      )}
       <form id="recipe-form" onSubmit={handleSubmit} className="space-y-6">
         {/* Basic Information */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -785,6 +803,7 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
           </div>
         )}
       </form>
+      </>}
     </ResponsiveDialog>
   );
 }

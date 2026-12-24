@@ -18,25 +18,20 @@ import {
 import { PhotoReview } from "./photo-review";
 
 export function PhotoImport() {
-  const { user } = useAuth();
   const pl = useI18n().language === "pl";
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const query = useQueryClient();
-  if (user?.isDemo) return null;
-  function saved() {
-    for (const url of ["/api/recipes", "/api/ingredients", "/api/stats"])
-      void query.invalidateQueries({ queryKey: [url] });
-    setSaving(false);
-    setOpen(false);
-    toast({ title: pl ? "Zapisano przepis ze zdjęcia" : "Recipe imported" });
-  }
   return (
     <Dialog open={open} onOpenChange={(value) => !saving && setOpen(value)}>
       <DialogTrigger asChild>
-        <Button variant="outline" className="max-sm:flex-1 px-3">
-          <ScanLine />
-          {pl ? "Ze zdjęcia" : "From photo"}
+        <Button
+          type="button"
+          variant="outline"
+          data-testid="import-recipe-photo"
+          className="min-h-11 border-secondary/50 text-primary bg-card px-3 max-sm:grow"
+        >
+          <Camera className="text-secondary" />
+          {pl ? "Przepis ze zdjęcia" : "Recipe from photo"}
         </Button>
       </DialogTrigger>
       {open && (
@@ -48,24 +43,14 @@ export function PhotoImport() {
           <DialogTitle className="pr-6">
             {pl ? "Importuj przepis ze zdjęcia" : "Import recipe from photo"}
           </DialogTitle>
-          <DialogDescription>
-            {pl
-              ? "Wybierz jedną stronę. Zdjęcie trafi do OpenAI dopiero po kliknięciu „Odczytaj”. Pastry Pro nie zapisuje zdjęcia."
-              : "Choose one page. The photo is sent to OpenAI only when you select “Read photo”. Pastry Pro does not save the photo."}
+          <DialogDescription className="sr-only">
+            {pl ? "Wybierz źródło zdjęcia" : "Choose a photo source"}
           </DialogDescription>
-          <PhotoPicker
-            pl={pl}
+          <PhotoPanel
             saving={saving}
             setSaving={setSaving}
-            saved={saved}
+            close={() => setOpen(false)}
           />
-          <Button
-            variant="ghost"
-            disabled={saving}
-            onClick={() => setOpen(false)}
-          >
-            {pl ? "Anuluj" : "Cancel"}
-          </Button>
         </DialogContent>
       )}
     </Dialog>
@@ -78,10 +63,56 @@ type Props = {
   setSaving: (v: boolean) => void;
   saved: () => void;
 };
+export function PhotoPanel({
+  saving,
+  setSaving,
+  close,
+}: Pick<Props, "saving" | "setSaving"> & { close: (saved: boolean) => void }) {
+  const { user } = useAuth();
+  const pl = useI18n().language === "pl";
+  const query = useQueryClient();
+  function saved() {
+    for (const url of ["/api/recipes", "/api/ingredients", "/api/stats"])
+      void query.invalidateQueries({ queryKey: [url] });
+    setSaving(false);
+    close(true);
+    toast({ title: pl ? "Zapisano przepis ze zdjęcia" : "Recipe imported" });
+  }
+  return (
+    <div
+      className="space-y-4 pb-[env(safe-area-inset-bottom)]"
+      data-vaul-no-drag=""
+    >
+      {user?.isDemo ? (
+        <p className="rounded-lg bg-muted p-4 text-sm" role="status">
+          {pl
+            ? "W trybie demo nie można wysyłać zdjęć. Zaloguj się na własne konto lub załóż darmowe konto, aby importować przepisy."
+            : "Photo uploads are unavailable in demo mode. Sign in or create a free account to import recipes."}
+        </p>
+      ) : (
+        <>
+          <p className="text-sm text-muted-foreground">
+            {pl
+              ? "Zrób zdjęcie jednej strony lub wybierz je z galerii. Dopiero „Odczytaj przez AI” wyśle zdjęcie do OpenAI. Pastry Pro nie zapisuje zdjęcia."
+              : "Take a photo of one page or choose it from your library. Only “Read photo with AI” sends it to OpenAI. Pastry Pro does not save the photo."}
+          </p>
+          <PhotoPicker
+            pl={pl}
+            saving={saving}
+            setSaving={setSaving}
+            saved={saved}
+          />
+        </>
+      )}
+      <Button type="button" variant="ghost" disabled={saving} onClick={() => close(false)}>
+        {pl ? "Anuluj" : "Cancel"}
+      </Button>
+    </div>
+  );
+}
+
 function PhotoPicker(props: Props) {
   const { pl } = props;
-  const camera = useRef<HTMLInputElement>(null);
-  const gallery = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<Blob>();
   const [preview, setPreview] = useState("");
   const [busy, setBusy] = useState(false);
@@ -157,38 +188,38 @@ function PhotoPicker(props: Props) {
   return (
     <>
       {!draft && (
-        <div className="grid grid-cols-2 gap-2">
-          <input
-            hidden
-            type="file"
-            ref={camera}
-            accept="image/*"
-            capture="environment"
-            onChange={(e) => pick(e.target)}
-          />
-          <input
-            hidden
-            type="file"
-            ref={gallery}
-            accept="image/*"
-            onChange={(e) => pick(e.target)}
-          />
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() => camera.current?.click()}
-          >
-            <Camera />
-            {pl ? "Aparat" : "Camera"}
-          </Button>
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() => gallery.current?.click()}
-          >
-            <ImagePlus />
-            {pl ? "Galeria" : "Gallery"}
-          </Button>
+        <div className="grid grid-cols-2 gap-3">
+          {(["camera", "gallery"] as const).map((source) => {
+            const camera = source === "camera";
+            const label = camera
+              ? pl
+                ? "Zrób zdjęcie"
+                : "Take photo"
+              : pl
+                ? "Wybierz zdjęcie"
+                : "Choose photo";
+            const Icon = camera ? Camera : ImagePlus;
+            // The native picker receives the tap directly, including in an iOS home-screen app.
+            return (
+              <label
+                key={source}
+                className={`relative flex min-h-24 flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border border-secondary/40 bg-card px-1 text-center text-sm font-semibold focus-within:ring-2 focus-within:ring-ring ${busy ? "opacity-50" : ""}`}
+              >
+                <Icon className="size-6 text-secondary" aria-hidden="true" />
+                {label}
+                <input
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  type="file"
+                  aria-label={label}
+                  accept="image/*"
+                  capture={camera ? "environment" : undefined}
+                  disabled={busy}
+                  data-testid={`recipe-photo-${source}`}
+                  onChange={(e) => pick(e.target)}
+                />
+              </label>
+            );
+          })}
         </div>
       )}
       {preview && (
@@ -197,7 +228,7 @@ function PhotoPicker(props: Props) {
             {pl ? "Podgląd zdjęcia" : "Preview photo"}
           </summary>
           <img
-            className="mt-2 mx-auto"
+            className="mt-2 mx-auto max-h-[35dvh] object-contain"
             src={preview}
             alt={pl ? "Zdjęcie przepisu" : "Recipe photo"}
           />

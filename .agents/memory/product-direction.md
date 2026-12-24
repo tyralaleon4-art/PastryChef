@@ -27,3 +27,6 @@ existing per-user data isolation + admin user management: the admin manages paid
   existing PostgreSQL columns or tables on Render.
 - Don't ship non-functional UI (e.g. settings toggles that only write
   localStorage and do nothing) — it reads as unfinished for a paid product.
+- Prioritize the installed iOS home-screen app for mobile usability checks.
+  **Why:** the owner uses Pastry Pro from its icon and reported behavior different from the mobile browser preview.
+  **How to apply:** distinguish narrow-viewport checks from actual iOS touch, native pickers and standalone mode. Do not report device verification based on browser sizing alone.

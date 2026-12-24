@@ -4,6 +4,7 @@ import { Link } from "wouter";
 import Sidebar from "@/components/layout/sidebar";
 import Header from "@/components/layout/header";
 import RecipeCard from "@/components/recipe-card";
+import { PhotoImport } from "@/components/photo-import";
 import AddRecipeDialog from "@/components/add-recipe-dialog";
 import RecipeScaleDialog from "@/components/recipe-scale-dialog";
 import { Card, CardContent } from "@/components/ui/card";
@@ -48,6 +49,7 @@ export default function Dashboard() {
                 </Button>
               }
             />
+            <PhotoImport />
             <Link href="/production-plan">
               <Button variant="outline" className="gap-2 bg-card border-border/80 hover:bg-muted" data-testid="quick-action-new-plan">
                 <ClipboardList size={16} className="text-secondary" />
