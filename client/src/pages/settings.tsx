@@ -1,3 +1,4 @@
+import { InstallAppDialog } from "@/components/install-app-dialog";
 import { useState } from "react";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { useAuth, type User as AuthUser } from "@/hooks/use-auth";
@@ -128,6 +129,7 @@ export default function Settings() {
             </CardContent>
           </Card>
 
+          <InstallAppDialog placement="settings" />
           {/* Profile */}
           <Card>
             <CardHeader>

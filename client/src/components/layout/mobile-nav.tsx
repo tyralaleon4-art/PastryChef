@@ -1,3 +1,4 @@
+import { InstallAppDialog } from "@/components/install-app-dialog";
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
@@ -104,6 +105,7 @@ export default function MobileNav() {
 
         {user && (
           <div className="p-3 border-t border-sidebar-border flex-shrink-0">
+            <InstallAppDialog placement="menu" />
             <SheetClose asChild>
               <Link href="/settings">
                 <div className={cn(

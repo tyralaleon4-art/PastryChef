@@ -1,3 +1,4 @@
+import { InstallAppDialog } from "@/components/install-app-dialog";
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { ArrowRight, Calculator, Check, CirclePlay, FileText, Layers, Loader2, Play, Ruler, ShoppingBasket, Smartphone, Medal, Trophy } from 'lucide-react';
@@ -197,6 +198,7 @@ export default function Landing() {
           {[tr('Zero zobowiązań na start','No commitment to get started'),tr('100% prywatności Twoich receptur','Your recipes are 100% private'),tr('Działa od razu na telefonie i komputerze (PWA)','Works right away on mobile and desktop (PWA)')].map(item => <li key={item} className="flex gap-2"><Check size={18} className="text-accent shrink-0" />{item}</li>)}
         </ul>
         {actions(true)}
+        <InstallAppDialog placement="landing" />
       </section>
     </main>
     <footer className="bg-[#2B1B17] py-7 text-[#F7F3EE] text-center text-sm">Pastry Pro — by Leon Tyrała</footer>
