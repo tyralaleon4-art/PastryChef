@@ -24,6 +24,12 @@ test('existing accounts, admin access, trial creation, expiry and renewal', asyn
     t.mock.method(storage, 'createUser', async data => (await tx.insert(users).values(data).returning())[0]);
     t.mock.method(storage, 'updateUser', async (id:string,data) => (await tx.update(users).set(data).where(eq(users.id,id)).returning())[0]);
     t.mock.method(storage, 'getRecipes', async () => []);
+    // Exercise the public handler through the full subscription middleware chain.
+    const component = { allergens: [], vegan: true, glutenFree: true, lactoseFree: true };
+    t.mock.method(db, 'execute', async () => ({ rows: [{
+      product: 'Sorbet', part: component, ingredient: { ...component, name: 'Mango' }, incomplete: false,
+    }] }));
+    const cardPath = `public/recipes/${'a'.repeat(64)}`;
     const app = express();
     let actor = 'legacy';
     app.use(express.json());
@@ -53,7 +59,7 @@ test('existing accounts, admin access, trial creation, expiry and renewal', asyn
       const rows = await (await call('admin/users')).json();
       const beta = rows.find((row:{id:string})=>row.id===id);
       for (const [key,value] of Object.entries(data)) assert.equal(beta[key],value);
-      assert.ok(!('billingCustomerId' in beta) && !('password' in beta));
+      for (const row of rows) assert.ok(!('billingCustomerId' in row) && !('password' in row));
       const change = async (body:object) => {
         actor='admin';
         const response = await call(`admin/users/${id}`,'PUT',body);
@@ -69,9 +75,18 @@ test('existing accounts, admin access, trial creation, expiry and renewal', asyn
           assert.equal(response.status,402);
           assert.deepEqual(await response.json(),{code:'SUBSCRIPTION_EXPIRED'});
         }
-        assert.equal((await (await call('auth/me')).json()).email,data.email);
+        const profile = await (await call('auth/me')).json();
+        assert.equal(profile.email,data.email);
+        assert.equal(profile.subscriptionStatus,update.subscriptionStatus ?? 'trial');
+        assert.equal(profile.subscriptionExpiresAt,update.subscriptionExpiresAt ? new Date(update.subscriptionExpiresAt).toISOString() : null);
+        assert.ok(!('password' in profile) && !('billingCustomerId' in profile));
+        const card = await call(cardPath);
+        assert.equal(card.status,200);
+        assert.deepEqual((await card.json()).ingredients,['Mango']);
       }
       assert.equal((await call('auth/logout','POST')).status,200);
+      actor = '';
+      assert.equal((await call(cardPath)).status,200);
       assert.equal(await change({subscriptionStatus:'active',email:null}),200);
       assert.equal((await call('recipes')).status,200);
       assert.equal((await (await call('auth/me')).json()).email,null);
