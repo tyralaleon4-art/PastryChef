@@ -434,7 +434,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         supplier: z.string().trim().max(200).optional(),
         excludeId: z.string().uuid().optional(),
       }).parse(req.query);
-      res.json(await storage.getSimilarIngredients(input));
+      res.json(await storage.getSimilarIngredients(req.session.userId!, input));
     } catch (error) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: "Invalid similarity query", errors: error.errors });

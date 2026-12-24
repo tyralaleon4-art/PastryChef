@@ -46,11 +46,11 @@ export function registerRecipeSharing(app: Express, database = db) {
             'glutenFree', r.is_gluten_free, 'lactoseFree', r.is_lactose_free) AS part,
           CASE WHEN i.id IS NOT NULL THEN json_build_object('name', i.name, 'allergens', i.allergens,
             'vegan', i.is_vegan, 'glutenFree', i.is_gluten_free, 'lactoseFree', i.is_lactose_free) END AS ingredient,
-          EXISTS (SELECT 1 FROM recipe_subrecipes s LEFT JOIN parts child ON child.id = s.child_recipe_id
+          (ri.ingredient_id IS NOT NULL AND i.id IS NULL) OR EXISTS (SELECT 1 FROM recipe_subrecipes s LEFT JOIN parts child ON child.id = s.child_recipe_id
             WHERE s.parent_recipe_id = p.id AND child.id IS NULL) AS incomplete
         FROM parts p JOIN recipes r ON r.id = p.id
         LEFT JOIN recipe_ingredients ri ON ri.recipe_id = r.id
-        LEFT JOIN ingredients i ON i.id = ri.ingredient_id`);
+        LEFT JOIN ingredients i ON i.id = ri.ingredient_id AND i.user_id = p.owner`);
       const card = publicRecipe(result.rows as unknown as PublicRecipeRow[]);
       if (!card) return res.sendStatus(404);
       res.json(card);

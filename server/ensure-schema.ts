@@ -1,10 +1,7 @@
+import { splitCatalog } from "./catalog";
 import { Pool } from "pg";
 
-/**
- * Additive runtime compatibility migration for existing Render databases.
- * It only creates missing session infrastructure and adds new columns; it
- * never drops, truncates, or rewrites application data.
- */
+// Runtime compatibility for Render, including the atomic one-time private catalog split.
 export async function ensureRuntimeSchema(): Promise<void> {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error("DATABASE_URL must be configured");
@@ -82,6 +79,15 @@ export async function ensureRuntimeSchema(): Promise<void> {
       CREATE INDEX IF NOT EXISTS "idx_production_plan_recipes_recipe_id" ON "production_plan_recipes" ("recipe_id");
       CREATE INDEX IF NOT EXISTS "idx_conversations_user_id" ON "conversations" ("user_id");
     `);
+    await migrationPool.query(`CREATE TABLE IF NOT EXISTS catalog_starter (
+      id integer PRIMARY KEY, categories jsonb NOT NULL, ingredients jsonb NOT NULL
+    )`);
+    await migrationPool.query(`
+      CREATE INDEX IF NOT EXISTS idx_ingredients_owner ON ingredients(user_id);
+      CREATE INDEX IF NOT EXISTS idx_ingredient_categories_owner ON ingredient_categories(user_id);
+    `);
+    const client = await migrationPool.connect();
+    try { await splitCatalog(client); } finally { client.release(); }
     console.log("[schema] Runtime schema is ready");
   } finally {
     await migrationPool.end();

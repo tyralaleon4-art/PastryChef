@@ -1,6 +1,6 @@
 import { subscriptionStatuses } from "./subscription";
 import { sql, relations } from "drizzle-orm";
-import { pgTable, text, varchar, integer, decimal, timestamp, json, boolean, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, decimal, timestamp, json, jsonb, boolean, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -34,13 +34,19 @@ export const categories = pgTable("categories", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const catalogStarter = pgTable("catalog_starter", {
+  id: integer("id").primaryKey(),
+  categories: jsonb("categories").notNull(),
+  ingredients: jsonb("ingredients").notNull(),
+});
+
 export const ingredientCategories = pgTable("ingredient_categories", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").references(() => users.id, { onDelete: "set null" }),
   name: text("name").notNull(),
   description: text("description"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, table => [index("idx_ingredient_categories_owner").on(table.userId)]);
 
 export const ingredients = pgTable("ingredients", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -67,7 +73,7 @@ export const ingredients = pgTable("ingredients", {
   fiberPer100g: decimal("fiber_per_100g", { precision: 10, scale: 2 }),
   expiryDate: timestamp("expiry_date"),
   createdAt: timestamp("created_at").defaultNow(),
-});
+}, table => [index("idx_ingredients_owner").on(table.userId)]);
 
 export const recipes = pgTable("recipes", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

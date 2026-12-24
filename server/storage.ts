@@ -1,3 +1,4 @@
+import { seedCatalog } from "./catalog";
 import { 
   users, 
   categories, 
@@ -55,16 +56,16 @@ export interface IStorage {
   updateCategory(id: string, category: Partial<InsertCategory>, userId: string): Promise<Category | undefined>;
   deleteCategory(id: string, userId: string): Promise<boolean>;
 
-  // Ingredient Categories (shared across all users; userId records the creator)
+  // Ingredient Categories (private to each account)
   getIngredientCategories(userId: string): Promise<IngredientCategory[]>;
   createIngredientCategory(category: InsertIngredientCategory, userId: string): Promise<IngredientCategory>;
   updateIngredientCategory(id: string, category: Partial<InsertIngredientCategory>, userId: string): Promise<IngredientCategory | undefined>;
   getIngredientCategoryUsage(id: string, userId: string): Promise<number | undefined>;
   deleteIngredientCategory(id: string, userId: string, replacementCategoryId?: string | null): Promise<boolean>;
 
-  // Ingredients (shared across all users; userId records the creator)
+  // Ingredients (private to each account)
   getIngredients(userId: string, search?: string): Promise<IngredientWithStock[]>;
-  getSimilarIngredients(input: { name: string; unit: string; supplier?: string; excludeId?: string }): Promise<IngredientSuggestion[]>;
+  getSimilarIngredients(userId: string, input: { name: string; unit: string; supplier?: string; excludeId?: string }): Promise<IngredientSuggestion[]>;
   getIngredient(id: string, userId: string): Promise<Ingredient | undefined>;
   createIngredient(ingredient: InsertIngredient, userId: string): Promise<Ingredient>;
   updateIngredient(id: string, ingredient: Partial<InsertIngredient>, userId: string): Promise<Ingredient | undefined>;
@@ -159,13 +160,17 @@ export class DatabaseStorage implements IStorage {
         username, email, password: passwordHash, role: "user", subscriptionStatus: "trial",
         subscriptionExpiresAt: new Date(Date.now() + 30 * 86400000),
       }).onConflictDoNothing().returning();
+      if (account) await seedCatalog(tx, account.id);
       return account;
     });
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const [user] = await db.insert(users).values(insertUser).returning();
-    return user;
+    return db.transaction(async tx => {
+      const [user] = await tx.insert(users).values(insertUser).returning();
+      await seedCatalog(tx, user.id);
+      return user;
+    });
   }
 
   async updateUser(id: string, data: Partial<InsertUser>): Promise<User | undefined> {
@@ -206,8 +211,8 @@ export class DatabaseStorage implements IStorage {
     return (result.rowCount ?? 0) > 0;
   }
 
-  async getIngredientCategories(_userId: string): Promise<IngredientCategory[]> {
-    return await db.select().from(ingredientCategories)
+  async getIngredientCategories(userId: string): Promise<IngredientCategory[]> {
+    return await db.select().from(ingredientCategories).where(eq(ingredientCategories.userId, userId))
       .orderBy(asc(ingredientCategories.name));
   }
 
@@ -216,37 +221,37 @@ export class DatabaseStorage implements IStorage {
     return newCategory;
   }
 
-  async updateIngredientCategory(id: string, category: Partial<InsertIngredientCategory>, _userId: string): Promise<IngredientCategory | undefined> {
+  async updateIngredientCategory(id: string, category: Partial<InsertIngredientCategory>, userId: string): Promise<IngredientCategory | undefined> {
     const [updated] = await db.update(ingredientCategories).set(category)
-      .where(eq(ingredientCategories.id, id))
+      .where(and(eq(ingredientCategories.id, id), eq(ingredientCategories.userId, userId)))
       .returning();
     return updated || undefined;
   }
 
-  async getIngredientCategoryUsage(id: string, _userId: string): Promise<number | undefined> {
+  async getIngredientCategoryUsage(id: string, userId: string): Promise<number | undefined> {
     const [category] = await db.select({ id: ingredientCategories.id })
       .from(ingredientCategories)
-      .where(eq(ingredientCategories.id, id));
+      .where(and(eq(ingredientCategories.id, id), eq(ingredientCategories.userId, userId)));
     if (!category) return undefined;
     const [result] = await db.select({ count: sql<number>`count(*)` }).from(ingredients)
-      .where(eq(ingredients.categoryId, id));
+      .where(and(eq(ingredients.categoryId, id), eq(ingredients.userId, userId)));
     return Number(result?.count ?? 0);
   }
 
-  async deleteIngredientCategory(id: string, _userId: string, replacementCategoryId?: string | null): Promise<boolean> {
+  async deleteIngredientCategory(id: string, userId: string, replacementCategoryId?: string | null): Promise<boolean> {
     return await db.transaction(async (tx) => {
       const [category] = await tx.select({ id: ingredientCategories.id }).from(ingredientCategories)
-        .where(eq(ingredientCategories.id, id));
+        .where(and(eq(ingredientCategories.id, id), eq(ingredientCategories.userId, userId)));
       if (!category) return false;
       if (replacementCategoryId) {
         const [replacement] = await tx.select({ id: ingredientCategories.id }).from(ingredientCategories)
-          .where(eq(ingredientCategories.id, replacementCategoryId));
+          .where(and(eq(ingredientCategories.id, replacementCategoryId), eq(ingredientCategories.userId, userId)));
         if (!replacement) return false;
       }
       await tx.update(ingredients).set({ categoryId: replacementCategoryId ?? null })
-        .where(eq(ingredients.categoryId, id));
+        .where(and(eq(ingredients.categoryId, id), eq(ingredients.userId, userId)));
       const result = await tx.delete(ingredientCategories)
-        .where(eq(ingredientCategories.id, id));
+        .where(and(eq(ingredientCategories.id, id), eq(ingredientCategories.userId, userId)));
       return (result.rowCount ?? 0) > 0;
     });
   }
@@ -270,10 +275,10 @@ export class DatabaseStorage implements IStorage {
   }
   // ───────────────────────────────────────────────────────────────────────────
 
-  private async assertSharedIngredientCategory(categoryId: string | null | undefined): Promise<void> {
+  private async assertOwnedIngredientCategory(userId: string, categoryId: string | null | undefined): Promise<void> {
     if (!categoryId) return;
     const [category] = await db.select({ id: ingredientCategories.id }).from(ingredientCategories)
-      .where(eq(ingredientCategories.id, categoryId));
+      .where(and(eq(ingredientCategories.id, categoryId), eq(ingredientCategories.userId, userId)));
     if (!category) throw new Error("Ingredient category not found");
   }
   private async assertOwnedRecipeCategory(categoryId: string | null | undefined, userId: string): Promise<void> {
@@ -283,17 +288,17 @@ export class DatabaseStorage implements IStorage {
     if (!category) throw new Error("Recipe category does not belong to user");
   }
 
-  async getSimilarIngredients(input: { name: string; unit: string; supplier?: string; excludeId?: string }): Promise<IngredientSuggestion[]> {
-    // Shared catalog only: never join recipes, account information or inventory logs.
+  async getSimilarIngredients(userId: string, input: { name: string; unit: string; supplier?: string; excludeId?: string }): Promise<IngredientSuggestion[]> {
+    // Never suggest ingredients from another account.
     const candidates = await db.select({
       id: ingredients.id, name: ingredients.name, unit: ingredients.unit, supplier: ingredients.supplier,
-    }).from(ingredients);
+    }).from(ingredients).where(eq(ingredients.userId, userId));
     return findSimilarIngredients(candidates, input);
   }
 
-  async getIngredients(_userId: string, search?: string): Promise<IngredientWithStock[]> {
+  async getIngredients(userId: string, search?: string): Promise<IngredientWithStock[]> {
     const results = await db.query.ingredients.findMany({
-      where: search ? ilike(ingredients.name, `%${search}%`) : undefined,
+      where: and(eq(ingredients.userId, userId), search ? ilike(ingredients.name, `%${search}%`) : undefined),
       with: {
         category: true
       },
@@ -316,13 +321,13 @@ export class DatabaseStorage implements IStorage {
     return "normal";
   }
 
-  async getIngredient(id: string, _userId: string): Promise<Ingredient | undefined> {
-    const [ingredient] = await db.select().from(ingredients).where(eq(ingredients.id, id));
+  async getIngredient(id: string, userId: string): Promise<Ingredient | undefined> {
+    const [ingredient] = await db.select().from(ingredients).where(and(eq(ingredients.id, id), eq(ingredients.userId, userId)));
     return ingredient ? this.normalizeIngredient(ingredient) : undefined;
   }
 
   async createIngredient(ingredient: InsertIngredient, userId: string): Promise<Ingredient> {
-    await this.assertSharedIngredientCategory(ingredient.categoryId);
+    await this.assertOwnedIngredientCategory(userId, ingredient.categoryId);
     const [newIngredient] = await db.insert(ingredients).values({
       ...ingredient,
       userId,
@@ -331,19 +336,19 @@ export class DatabaseStorage implements IStorage {
     return newIngredient;
   }
 
-  async updateIngredient(id: string, ingredient: Partial<InsertIngredient>, _userId: string): Promise<Ingredient | undefined> {
+  async updateIngredient(id: string, ingredient: Partial<InsertIngredient>, userId: string): Promise<Ingredient | undefined> {
     if (ingredient.categoryId !== undefined) {
-      await this.assertSharedIngredientCategory(ingredient.categoryId);
+      await this.assertOwnedIngredientCategory(userId, ingredient.categoryId);
     }
     const updateData: Partial<typeof ingredients.$inferInsert> = { ...ingredient };
     if (ingredient.allergens !== undefined) updateData.allergens = ingredient.allergens;
     const [updated] = await db.update(ingredients).set(updateData)
-      .where(eq(ingredients.id, id)).returning();
+      .where(and(eq(ingredients.id, id), eq(ingredients.userId, userId))).returning();
     return updated || undefined;
   }
 
-  async deleteIngredient(id: string, _userId: string): Promise<boolean> {
-    const result = await db.delete(ingredients).where(eq(ingredients.id, id));
+  async deleteIngredient(id: string, userId: string): Promise<boolean> {
+    const result = await db.delete(ingredients).where(and(eq(ingredients.id, id), eq(ingredients.userId, userId)));
     return (result.rowCount ?? 0) > 0;
   }
 
@@ -528,8 +533,8 @@ export class DatabaseStorage implements IStorage {
       }
       for (const item of ingredientsList) {
         const [ingredient] = await tx.select({ id: ingredients.id }).from(ingredients)
-          .where(eq(ingredients.id, item.ingredientId));
-        if (!ingredient) throw new Error("Ingredient not found");
+          .where(and(eq(ingredients.id, item.ingredientId), eq(ingredients.userId, userId)));
+        if (!ingredient) throw new Error("Ingredient does not belong to user");
       }
       const [created] = await tx.insert(recipes).values({
         ...recipe,
@@ -578,8 +583,8 @@ export class DatabaseStorage implements IStorage {
       if (ingredientsList) {
         for (const item of ingredientsList) {
           const [ingredient] = await tx.select({ id: ingredients.id }).from(ingredients)
-            .where(eq(ingredients.id, item.ingredientId));
-          if (!ingredient) throw new Error("Ingredient not found");
+            .where(and(eq(ingredients.id, item.ingredientId), eq(ingredients.userId, userId)));
+          if (!ingredient) throw new Error("Ingredient does not belong to user");
         }
       }
       if (subrecipesList !== undefined) {
@@ -811,6 +816,44 @@ export class DatabaseStorage implements IStorage {
         return candidate;
       };
 
+      // Match only equivalent ingredients; a recipient's price is never overwritten.
+      const sourceItems = await tx.select().from(ingredients).where(eq(ingredients.userId, sourceUserId));
+      const targetItems = await tx.select().from(ingredients).where(eq(ingredients.userId, targetUserId));
+      const signature = (i: Ingredient) => JSON.stringify([
+        i.name.trim().toLowerCase(), i.unit, i.supplier, [...(i.allergens ?? [])].sort(),
+        i.isVegan, i.isGlutenFree, i.isLactoseFree, i.densityGPerMl, i.weightPerPieceG,
+        i.caloriesPer100g, i.proteinPer100g, i.fatPer100g, i.carbsPer100g, i.fiberPer100g,
+      ]);
+      const byId = new Map(sourceItems.map(i => [i.id, i]));
+      const equivalents = new Map(targetItems.map(i => [signature(i), i.id]));
+      const sourceGroups = await tx.select().from(ingredientCategories).where(eq(ingredientCategories.userId, sourceUserId));
+      const targetGroups = await tx.select().from(ingredientCategories).where(eq(ingredientCategories.userId, targetUserId));
+      const groupIds = new Map(targetGroups.map(c => [c.name.trim().toLowerCase(), c.id]));
+      async function resolveIngredient(sourceId: string) {
+        const item = byId.get(sourceId);
+        if (!item) throw new Error("Ingredient does not belong to user");
+        const key = signature(item);
+        const existing = equivalents.get(key);
+        if (existing) return existing;
+        const group = sourceGroups.find(c => c.id === item.categoryId);
+        let categoryId: string | null = null;
+        if (group) {
+          const name = group.name.trim().toLowerCase();
+          categoryId = groupIds.get(name) ?? null;
+          if (!categoryId) {
+            const [created] = await tx.insert(ingredientCategories).values({
+              name: group.name, description: group.description, userId: targetUserId,
+            }).returning();
+            categoryId = created.id;
+            groupIds.set(name, created.id);
+          }
+        }
+        const { id, createdAt, currentStock, minimumStock, expiryDate, ...details } = item;
+        const [copy] = await tx.insert(ingredients).values({ ...details, categoryId, userId: targetUserId }).returning();
+        equivalents.set(key, copy.id);
+        return copy.id;
+      }
+
       let imported = 0;
       let skipped = 0;
 
@@ -864,7 +907,7 @@ export class DatabaseStorage implements IStorage {
         for (const sourceItem of sourceRecipe.recipeIngredients) {
           copiedRecipeIngredients.push({
             recipeId: createdRecipe.id,
-            ingredientId: sourceItem.ingredientId,
+            ingredientId: await resolveIngredient(sourceItem.ingredientId),
             quantity: sourceItem.quantity,
             unit: sourceItem.unit,
             notes: sourceItem.notes,
@@ -915,7 +958,7 @@ export class DatabaseStorage implements IStorage {
   async addRecipeIngredient(recipeIngredient: InsertRecipeIngredient, userId: string): Promise<RecipeIngredient> {
     return db.transaction(async tx => {
       const [recipe] = await tx.select({ id: recipes.id }).from(recipes).where(and(eq(recipes.id, recipeIngredient.recipeId), eq(recipes.userId, userId)));
-      const [ingredient] = await tx.select({ id: ingredients.id }).from(ingredients).where(eq(ingredients.id, recipeIngredient.ingredientId));
+      const [ingredient] = await tx.select({ id: ingredients.id }).from(ingredients).where(and(eq(ingredients.id, recipeIngredient.ingredientId), eq(ingredients.userId, userId)));
       if (!recipe || !ingredient) throw new Error("Recipe does not belong to user or ingredient was not found");
       const [created] = await tx.insert(recipeIngredients).values(recipeIngredient).returning();
       return created;
@@ -931,8 +974,8 @@ export class DatabaseStorage implements IStorage {
       const [recipe] = await tx.select({ id: recipes.id }).from(recipes).where(and(eq(recipes.id, targetRecipeId), eq(recipes.userId, userId)));
       if (!recipe) throw new Error("Recipe does not belong to user");
       if (recipeIngredient.ingredientId) {
-        const [ingredient] = await tx.select({ id: ingredients.id }).from(ingredients).where(eq(ingredients.id, recipeIngredient.ingredientId));
-        if (!ingredient) throw new Error("Ingredient not found");
+        const [ingredient] = await tx.select({ id: ingredients.id }).from(ingredients).where(and(eq(ingredients.id, recipeIngredient.ingredientId), eq(ingredients.userId, userId)));
+        if (!ingredient) throw new Error("Ingredient does not belong to user");
       }
       const [updated] = await tx.update(recipeIngredients).set(recipeIngredient).where(eq(recipeIngredients.id, id)).returning();
       return updated || undefined;
@@ -949,8 +992,8 @@ export class DatabaseStorage implements IStorage {
       const [recipe] = await tx.select({ id: recipes.id }).from(recipes).where(and(eq(recipes.id, recipeId), eq(recipes.userId, userId)));
       if (!recipe) throw new Error("Recipe does not belong to user");
       for (const item of ingredientsList) {
-        const [ingredient] = await tx.select({ id: ingredients.id }).from(ingredients).where(eq(ingredients.id, item.ingredientId));
-        if (!ingredient) throw new Error("Ingredient not found");
+        const [ingredient] = await tx.select({ id: ingredients.id }).from(ingredients).where(and(eq(ingredients.id, item.ingredientId), eq(ingredients.userId, userId)));
+        if (!ingredient) throw new Error("Ingredient does not belong to user");
       }
       await tx.delete(recipeIngredients).where(eq(recipeIngredients.recipeId, recipeId));
       
@@ -969,8 +1012,9 @@ export class DatabaseStorage implements IStorage {
     });
   }
 
-  async getLowStockIngredients(_userId: string): Promise<IngredientWithStock[]> {
+  async getLowStockIngredients(userId: string): Promise<IngredientWithStock[]> {
     const results = await db.query.ingredients.findMany({
+      where: eq(ingredients.userId, userId),
       with: { category: true },
       orderBy: asc(ingredients.name)
     });
@@ -1002,7 +1046,7 @@ export class DatabaseStorage implements IStorage {
 
   async addInventoryLog(log: InsertInventoryLog, userId: string): Promise<InventoryLog> {
     const ingredient = await this.getIngredient(log.ingredientId, userId);
-    if (!ingredient) throw new Error("Ingredient not found");
+    if (!ingredient) throw new Error("Ingredient does not belong to user");
     const [newLog] = await db.insert(inventoryLogs).values({ ...log, userId }).returning();
     return newLog;
   }
@@ -1138,7 +1182,7 @@ export class DatabaseStorage implements IStorage {
       .from(recipes)
       .where(and(eq(recipes.isActive, true), eq(recipes.userId, userId)));
     const [ingredientsCount] = await db.select({ count: sql<number>`count(*)` })
-      .from(ingredients);
+      .from(ingredients).where(eq(ingredients.userId, userId));
     const [categoriesCount] = await db.select({ count: sql<number>`count(*)` })
       .from(categories)
       .where(eq(categories.userId, userId));

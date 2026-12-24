@@ -1,9 +1,9 @@
 ---
-name: Shared ingredient deduplication
+name: Per-account ingredient deduplication
 description: Product rules for merging migration-created ingredient copies without losing recipes.
 ---
 
-Merge duplicate catalog entries by reassigning recipe and inventory references before removing the duplicate, within one transaction. Preserve recipe-row IDs, quantities and units.
+Within a single account only, merge duplicate catalog entries by reassigning recipe and inventory references before removing the duplicate, within one transaction. Preserve recipe-row IDs, quantities and units.
 
 **Why:** after restoring the shared catalog, the user reported duplicate ingredients on Render and required removal without losing recipes. Summing migration-cloned stock can double inventory.
 

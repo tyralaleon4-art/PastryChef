@@ -21,6 +21,7 @@ test('sharing: isolated migration, ownership, public fields, revocation and rene
     for (let i=0;i<2;i++) for (const query of migration.split(';').filter(Boolean)) await tx.execute(sql.raw(query));
     await tx.execute(sql`CREATE TEMP TABLE ingredients (LIKE recipes INCLUDING DEFAULTS) ON COMMIT DROP`);
     await tx.execute(sql`INSERT INTO ingredients(id,name,allergens) VALUES ('i','Kakao','[]'),('j','Mleko','["Milk"]')`);
+    await tx.execute(sql`UPDATE ingredients SET user_id='owner'`);
     await tx.execute(sql`CREATE TEMP TABLE recipe_ingredients(recipe_id varchar,ingredient_id varchar) ON COMMIT DROP`);
     await tx.execute(sql`INSERT INTO recipe_ingredients VALUES ('a','i'),('b','i'),('c','j')`);
     await tx.execute(sql`CREATE TEMP TABLE recipe_subrecipes(parent_recipe_id varchar,child_recipe_id varchar) ON COMMIT DROP`);

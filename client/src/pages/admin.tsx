@@ -227,6 +227,8 @@ function UserRecipesSheet({ user, users, currentUserId, open, onClose }: {
     },
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["/api/recipes"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ingredients"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ingredient-categories"] });
       queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/users", targetUserId, "data"] });
       if (result.imported === 0) {

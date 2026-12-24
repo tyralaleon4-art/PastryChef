@@ -7,12 +7,12 @@ import { buildIngredientMergePlan, type IngredientRow } from "./ingredient-merge
 
 const duplicateSql = `
   SELECT i.* FROM ingredients i
-  WHERE lower(trim(i.name)) IN (
-    SELECT lower(trim(name)) FROM ingredients GROUP BY lower(trim(name)) HAVING count(*) > 1
+  WHERE i.user_id=$1 AND lower(trim(i.name)) IN (
+    SELECT lower(trim(name)) FROM ingredients WHERE user_id=$1 GROUP BY lower(trim(name)) HAVING count(*) > 1
   ) ORDER BY i.id`;
 
-async function bulkPreview(client: { query: (...args: any[]) => Promise<any> }, lock = false) {
-  const { rows } = await client.query(duplicateSql + (lock ? " FOR UPDATE OF i" : ""));
+async function bulkPreview(client: { query: (...args: any[]) => Promise<any> }, owner: string, lock = false) {
+  const { rows } = await client.query(duplicateSql + (lock ? " FOR UPDATE OF i" : ""), [owner]);
   const plan = buildIngredientMergePlan(rows as IngredientRow[]);
   const sourceIds = plan.groups.flatMap(group => group.sourceIds);
   const counts = await client.query(`
@@ -28,9 +28,9 @@ const version = (row: Record<string, unknown>) =>
 export function registerIngredientMergeRoutes(app: Express) {
   // New URLs prevent a cached "identical copies only" UI from authorizing
   // the broader name-based operation without its new warning.
-  app.get("/api/admin/ingredient-merge-name-preview", requireAuth, requireAdmin, async (_req, res) => {
+  app.get("/api/admin/ingredient-merge-name-preview", requireAuth, requireAdmin, async (req, res) => {
     try {
-      res.json(await bulkPreview(pool));
+      res.json(await bulkPreview(pool, req.session.userId!));
     } catch {
       res.status(500).json({ message: "Nie udało się przygotować podsumowania / Could not prepare preview" });
     }
@@ -46,7 +46,7 @@ export function registerIngredientMergeRoutes(app: Express) {
       await client.query("SET LOCAL lock_timeout = '5s'");
       // Serialize catalog writes while rebuilding the plan, including new duplicates.
       await client.query("LOCK TABLE ingredients IN SHARE ROW EXCLUSIVE MODE");
-      const plan = await bulkPreview(client, true);
+      const plan = await bulkPreview(client, req.session.userId!, true);
       if (!plan.removedCount || plan.version !== input.data.version) {
         await client.query("ROLLBACK");
         return res.status(409).json({ message: "Dane zmieniły się. Odśwież podsumowanie / Data changed. Refresh preview" });
@@ -71,14 +71,14 @@ export function registerIngredientMergeRoutes(app: Express) {
     }
   });
 
-  app.get("/api/admin/ingredient-duplicates", requireAuth, requireAdmin, async (_req, res) => {
+  app.get("/api/admin/ingredient-duplicates", requireAuth, requireAdmin, async (req, res) => {
     try {
       const result = await pool.query(`
         SELECT i.* FROM ingredients i
-        WHERE lower(trim(i.name)) IN (
-          SELECT lower(trim(name)) FROM ingredients GROUP BY lower(trim(name)) HAVING count(*) > 1
+        WHERE i.user_id=$1 AND lower(trim(i.name)) IN (
+          SELECT lower(trim(name)) FROM ingredients WHERE user_id=$1 GROUP BY lower(trim(name)) HAVING count(*) > 1
         ) ORDER BY lower(trim(i.name)), i.created_at, i.id
-      `);
+      `, [req.session.userId!]);
       res.json(result.rows.map((row: Record<string, unknown>) => ({ ...row, version: version(row) })));
     } catch {
       res.status(500).json({ message: "Nie udało się odczytać duplikatów / Could not load duplicates" });
@@ -101,8 +101,8 @@ export function registerIngredientMergeRoutes(app: Express) {
       // Lock both records in stable order. FK checks serialize concurrent inserts
       // into recipes/logs, so no references can escape the transaction.
       const { rows } = await client.query(
-        "SELECT * FROM ingredients WHERE id = ANY($1::varchar[]) ORDER BY id FOR UPDATE",
-        [[sourceId, targetId]],
+        "SELECT * FROM ingredients WHERE id = ANY($1::varchar[]) AND user_id=$2 ORDER BY id FOR UPDATE",
+        [[sourceId, targetId], req.session.userId!],
       );
       const source = rows.find((r: any) => r.id === sourceId);
       const target = rows.find((r: any) => r.id === targetId);

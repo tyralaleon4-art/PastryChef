@@ -32,6 +32,8 @@ test("name-based batch keeps newest metadata and every recipe row in isolated te
       ('old-2',' test SUGAR ','g',15,5,'["eggs"]','2022-01-01'),
       ('newest','Test sugar','g',20,7,'["nuts"]','2024-01-01'),
       ('other-unit','Test sugar','ml',30,9,'[]','2025-01-01');
+      UPDATE pg_temp.ingredients SET user_id='isolated-admin';
+      INSERT INTO pg_temp.ingredients(id,user_id,name,unit,cost_per_unit) VALUES ('foreign','other','Test sugar','g',60);
       INSERT INTO pg_temp.recipe_ingredients VALUES
       ('recipe-row-1','old-1',12.345,'g','keep first note'),
       ('recipe-row-2','old-2',6.789,'g','keep second note');
@@ -63,10 +65,10 @@ test("name-based batch keeps newest metadata and every recipe row in isolated te
     assert.equal(response.status, 200, await response.clone().text());
     assert.deepEqual(await response.json(), { removedCount: 2, recipeLinks: 2, inventoryLinks: 1 });
     const kept = (await query("SELECT * FROM pg_temp.ingredients ORDER BY id")).rows;
-    assert.deepEqual(kept.map((row: any) => row.id), ["newest", "other-unit"]);
-    assert.equal(kept[0].cost_per_unit, "20.0000");
-    assert.equal(kept[0].current_stock, "7.000");
-    assert.deepEqual(kept[0].allergens, ["nuts"]);
+    assert.deepEqual(kept.map((row: any) => row.id), ["foreign", "newest", "other-unit"]);
+    assert.equal(kept[1].cost_per_unit, "20.0000");
+    assert.equal(kept[1].current_stock, "7.000");
+    assert.deepEqual(kept[1].allergens, ["nuts"]);
     assert.deepEqual((await query("SELECT * FROM pg_temp.recipe_ingredients ORDER BY id")).rows, [
       { id: "recipe-row-1", ingredient_id: "newest", quantity: "12.345", unit: "g", notes: "keep first note" },
       { id: "recipe-row-2", ingredient_id: "newest", quantity: "6.789", unit: "g", notes: "keep second note" },

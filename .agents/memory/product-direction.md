@@ -16,9 +16,9 @@ existing per-user data isolation + admin user management: the admin manages paid
 - Each account chooses **Polish or English** in its profile, with Polish as the
   default. Never mix interface languages; user-entered content is not translated.
 - Currency remains **PLN** in both language versions.
-- Ingredients and ingredient categories are one shared catalog visible and
-  editable by every authenticated user. Keep recipes, inventory logs, and
-  production plans isolated to their owning account.
+- “niech będzie baza składników która jest na początek dla każdego konta a później każdy w swoim zakresie sobie ją rozbuduje itp”.
+  **Why:** the common catalog is a starting point, not a live shared workspace.
+  **How to apply:** every account (including trial accounts) can manage its own ingredients and categories. Never synchronize personal edits back into the starter set or merge across accounts. Keep recipes, inventory logs and production plans private.
 - Owner communicates in Polish — respond in simple Polish.
 - Keep the chocolate-and-cream identity described in replit.md. Don't reintroduce
   the former gold accents or Playfair Display headings.

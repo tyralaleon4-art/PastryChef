@@ -14,6 +14,10 @@ test('public signup, session, trial, duplicates and subsequent login', async t =
   t.after(() => pool.end());
   await db.transaction(async tx => {
     await tx.execute(sql`CREATE TEMP TABLE users (LIKE public.users INCLUDING ALL) ON COMMIT DROP`);
+    await tx.execute(sql`CREATE TEMP TABLE ingredients (LIKE public.ingredients INCLUDING DEFAULTS) ON COMMIT DROP`);
+    await tx.execute(sql`CREATE TEMP TABLE ingredient_categories (LIKE public.ingredient_categories INCLUDING DEFAULTS) ON COMMIT DROP`);
+    await tx.execute(sql`CREATE TEMP TABLE catalog_starter (id integer, categories jsonb, ingredients jsonb) ON COMMIT DROP`);
+    await tx.execute(sql`INSERT INTO catalog_starter VALUES (1,'[{"id":"cat","name":"Test"}]','[{"name":"Sugar","category_id":"cat","unit":"g","cost_per_unit":8}]')`);
     t.mock.method(db, 'transaction', tx.transaction.bind(tx));
     t.mock.method(storage, 'getUser', async (id:string) => (await tx.select().from(users).where(eq(users.id,id)))[0]);
     t.mock.method(storage, 'getUserByUsername', async (name:string) => (await tx.select().from(users).where(eq(users.username,name)))[0]);
@@ -34,6 +38,8 @@ test('public signup, session, trial, duplicates and subsequent login', async t =
       assert.equal(created.status,201);
       const user = await created.json();
       assert.equal(user.role,'user');
+      const seeded = await tx.execute(sql`SELECT i.name FROM ingredients i JOIN ingredient_categories c ON i.category_id=c.id WHERE i.user_id=${user.id} AND c.user_id=${user.id}`);
+      assert.deepEqual(seeded.rows,[{name:'Sugar'}]);
       assert.equal(user.subscriptionStatus,'trial');
       assert.ok(Math.abs(Date.parse(user.subscriptionExpiresAt)-Date.now()-30*86400000)<60000);
       assert.ok(!('password' in user) && !('billingCustomerId' in user));
