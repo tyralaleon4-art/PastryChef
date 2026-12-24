@@ -1,0 +1,125 @@
+import { useState } from 'react';
+import { Link } from 'wouter';
+import { ArrowRight, Calculator, Check, CirclePlay, FileText, Layers, Loader2, Play, Ruler, ShoppingBasket, Smartphone } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { useI18n } from '@/i18n';
+import { useAuth } from '@/hooks/use-auth';
+
+const signup = '/login?mode=register';
+const width = 'mx-auto w-[90%] max-w-[1240px]';
+const heading = 'text-center text-[30px] md:text-[40px] leading-tight font-bold tracking-[-0.045em]';
+
+function Film({ pl }: { pl: boolean }) {
+  return <Dialog>
+    <DialogTrigger className="group relative block w-full aspect-[1.35] lg:aspect-[1.14] rounded-[24px] overflow-hidden bg-[#2B1B17] text-white focus-visible:ring-4 ring-accent">
+      <img src="/pastry-cake.webp" alt="" className="absolute inset-0 size-full object-cover motion-safe:transition-transform duration-700 group-hover:scale-[1.035]" />
+      <span className="absolute inset-x-0 bottom-0 flex items-center gap-3.5 p-5 sm:p-8 pt-20 sm:pt-24 bg-gradient-to-t from-black/75 to-transparent text-left">
+        <span className="grid place-items-center size-12 sm:size-14 bg-[#F7F3EE] rounded-full text-primary group-hover:bg-white"><Play size={20} className="ml-1" fill="currentColor" /></span>
+        <span className="font-semibold text-sm sm:text-base">{pl ? 'Zobacz film' : 'Watch video'}<span className="block mt-0.5 font-mono text-xs text-white/80">00:10</span></span>
+      </span>
+    </DialogTrigger>
+    <DialogContent className="max-w-4xl w-[94vw] bg-[#2B1B17] text-white border-none p-0 overflow-hidden rounded-xl" aria-describedby={undefined}>
+      <DialogTitle className="sr-only">Pastry Pro — Food Cost</DialogTitle>
+      <video src="/pastry-pro.mp4" controls playsInline autoPlay className="w-full aspect-video max-h-[86dvh]" aria-label="Pastry Pro — Food Cost" />
+    </DialogContent>
+  </Dialog>;
+}
+
+export default function Landing() {
+  const { language, setGuestLanguage, t } = useI18n();
+  const { startDemo } = useAuth();
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState<'limit' | 'failed' | null>(null);
+  const pl = language === 'pl';
+  const tr = (polish:string, english:string) => pl ? polish : english;
+  const features = [
+    [Layers, tr('Receptury i półprodukty','Recipes and components'),tr('Policz koszt biszkoptu, żelki i kremu raz. Używaj ich w każdym torcie.','Cost your sponge, jelly and cream once. Reuse them in every cake.')],
+    [Ruler,tr('Przelicznik rantów i wag','Pan and weight converter'),tr('Zmień średnicę rantu lub wagę wypieku. Jednym kliknięciem przeliczysz cały przepis.','Change the pan diameter or target weight and scale the entire recipe in one click.')],
+    [Calculator,tr('Food Cost i cena sprzedaży','Food cost and selling price'),tr('Uwzględnij koszt opakowania i marżę. Sprawdź cenę z VAT 8% lub 23%.','Include packaging and margin. Check the selling price with 8% or 23% VAT.')],
+    [ShoppingBasket,tr('Plan produkcji i zakupy','Production and shopping'),tr('Zaplanuj wypieki i skopiuj zbiorczą listę zakupów do wiadomości na WhatsAppie.','Plan your bakes and copy a combined shopping list into WhatsApp.')],
+    [FileText,tr('Karty PDF i alergeny','PDF sheets and allergens'),tr('Pobierz kartę technologiczną PDF. Wyślij klientowi link do składu i alergenów.','Download a PDF production sheet and send your customer a link to ingredients and allergens.')],
+    [Smartphone,tr('Pracownia w telefonie','Your kitchen on your phone'),tr('Dodaj Pastry Pro do ekranu głównego. Aplikacja PWA działa na iOS i Androidzie.','Add Pastry Pro to your home screen. The web app works on iOS and Android.')],
+  ] as const;
+  const steps = pl ? ['Dodaj ceny swoich surowców','Zapisz receptury i półprodukty','Przeliczaj ranty, koszty i plany produkcji w sekundy']
+    : ['Enter your ingredient prices','Save recipes and components','Scale pans, calculate costs and plan production in seconds'];
+  async function openDemo() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await startDemo(language);
+      window.scrollTo(0,0);
+    } catch (e) {
+      setError(String(e).includes('429:') ? 'limit' : 'failed');
+      setBusy(false);
+    }
+  }
+  function actions(bottom = false) {
+    return <div className={bottom ? 'mt-10 text-center' : 'mt-8'}>
+      <div className={`flex gap-3 flex-col sm:flex-row flex-wrap ${bottom ? 'justify-center sm:flex-row-reverse' : ''}`}>
+        <Button asChild className="h-[52px] px-5 lg:max-xl:px-3 lg:max-xl:text-[13px] font-semibold rounded-xl bg-[#2B1B17]">
+          <Link to={signup}>{bottom ? tr('Załóż konto','Sign up') : tr('Załóż darmowe konto (30 dni)','Create a free account (30 days)')} <ArrowRight /></Link>
+        </Button>
+        <Button variant="outline" className="h-[52px] px-5 lg:max-xl:px-3 lg:max-xl:text-[13px] rounded-xl font-semibold border-[#b9a699] bg-transparent" onClick={openDemo} disabled={busy} aria-busy={busy}>
+          {busy ? <Loader2 className="animate-spin" /> : <CirclePlay />}
+          {busy ? tr('Otwieram demo…','Opening demo…') : bottom ? tr('Wypróbuj Demo','Try the demo') : tr('Wypróbuj wersję Demo','Try the interactive demo')}
+        </Button>
+      </div>
+      {error && <p role="alert" className="text-destructive text-sm mt-3">{error === 'limit' ? tr('Zbyt wiele prób. Spróbuj za minutę.','Too many attempts. Try again in a minute.') : tr('Nie udało się otworzyć demo. Spróbuj ponownie.','Could not start the demo. Please try again.')}</p>}
+    </div>;
+  }
+  return <div className="bg-[#F7F3EE] text-[#2B1B17]">
+    <header className="border-b border-[#E6DDD2]">
+      <nav className={`${width} flex flex-wrap items-center justify-between py-4 md:py-5 gap-3 text-sm font-medium`}>
+        <a href="#" className="flex items-center gap-3 font-heading text-[22px] tracking-tight font-bold"><img src="/logo-pastry-pro-dark.png" className="size-11 rounded-xl" alt="" />Pastry Pro</a>
+        <div className="hidden lg:flex gap-8 text-[#59463c]">
+          <a href="#features" className="hover:underline">{tr('Funkcje','Features')}</a>
+          <a href="#steps" className="hover:underline">{tr('Jak to działa','How it works')}</a>
+        </div>
+        <div className="flex items-center gap-1 font-semibold text-xs sm:ml-auto lg:ml-0" aria-label={tr('Język','Language')}>
+          {(['pl','en'] as const).map(lang => <button key={lang} onClick={() => setGuestLanguage(lang)} disabled={busy} aria-pressed={language === lang}
+            className={`uppercase px-2 py-2 rounded-md ${lang === language ? 'bg-[#E6DDD2]' : 'text-muted-foreground hover:bg-muted'}`}>{lang}</button>)}
+        </div>
+        <div className="flex items-center justify-between w-full sm:w-auto sm:gap-6">
+          <Link to="/login" className="hover:underline font-semibold">{t('login.signIn')}</Link>
+          <Button asChild className="font-semibold h-11 rounded-xl px-5"><Link to={signup}>{tr('Załóż darmowe konto','Create a free account')}</Link></Button>
+        </div>
+      </nav>
+    </header>
+    <main>
+      <section id="top" className={`${width} grid lg:grid-cols-[1fr_0.96fr] gap-9 xl:gap-14 items-center py-10 md:py-16 xl:py-[76px]`}>
+        <div>
+          <div className="flex items-center gap-3 uppercase font-mono font-medium text-[12px] tracking-[0.13em] text-[#885b3b]"><span className="w-9 h-px bg-accent" />{tr('Dla pracowni cukierniczych','For pastry kitchens')}</div>
+          <h1 className="mt-5 font-bold tracking-[-0.057em] text-[clamp(2.15rem,10vw,3.5rem)] lg:text-[clamp(2.4rem,5vw,4.35rem)] leading-[1.075]">
+            {pl ? <>Koniec z Excelem<br /> w pracowni<br /> <span className="text-[#A47551]">cukierniczej.</span></> : <>Leave Excel<br /> behind in your<br /> <span className="text-[#A47551]">pastry kitchen.</span></>}
+          </h1>
+          <p className="mt-6 max-w-[545px] text-base xl:text-[18px] leading-[1.65] text-[#65544a]">{tr('Receptury z półproduktami, przelicznik rantów, realny Food Cost z VAT i lista zakupów na telefon — stworzone przez cukiernika dla pracowni i twórców tortów.','Recipes with reusable components, pan scaling, real food costs with VAT and a shopping list on your phone — built by a pastry chef for pastry kitchens and cake makers.')}</p>
+          {actions()}
+          <p className="flex gap-2 items-center mt-4 text-[13px] text-muted-foreground"><Check size={16} className="text-accent" />{tr('30 dni za darmo, bez podawania karty','30 days free, no card required')}</p>
+        </div>
+        <Film pl={pl} />
+      </section>
+      <section id="features" className="bg-[#fffdfa] border-y border-[#E6DDD2] py-14 lg:py-[72px]">
+        <div className={width}>
+          <h2 className={heading}>{tr('Co zyskujesz w Pastry Pro','What you get with Pastry Pro')}</h2>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5 mt-10">
+            {features.map(([Icon,title,description]) => <article key={title} className="rounded-2xl p-6 lg:p-8 bg-white border border-[#E6DDD2]">
+              <span className="grid place-items-center bg-[#F7F3EE] text-[#996645] size-12 rounded-xl"><Icon strokeWidth={1.7} /></span>
+              <h3 className="font-bold text-xl mt-5 tracking-tight">{title}</h3>
+              <p className="text-[15px] text-muted-foreground leading-relaxed mt-2">{description}</p>
+            </article>)}
+          </div>
+        </div>
+      </section>
+      <section id="steps" className={`${width} py-16 lg:py-20`}>
+        <h2 className={heading}>{tr('Jak zacząć w 3 krokach','Get started in 3 steps')}</h2>
+        <ol className="grid md:grid-cols-3 gap-8 mt-12">{steps.map((step,i) => <li key={step} className="flex gap-4 items-start font-heading font-semibold text-lg">
+          <span className="font-mono text-accent text-2xl">0{i+1}</span>{step}
+        </li>)}</ol>
+        {actions(true)}
+      </section>
+    </main>
+    <footer className="bg-[#2B1B17] py-7 text-[#F7F3EE] text-center text-sm">Pastry Pro — by Leon Tyrała</footer>
+  </div>;
+}

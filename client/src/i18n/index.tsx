@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useContext, useEffect, useMemo } from "react";
+import { createContext, ReactNode, useContext, useEffect, useMemo, useState, useCallback } from "react";
 import { useAuth } from "@/hooks/use-auth";
 
 export type Language = "pl" | "en";
@@ -200,7 +200,7 @@ Object.assign(en, {
   "allergens.Gluten": "Gluten", "allergens.Skorupiaki": "Crustaceans", "allergens.Jaja": "Eggs", "allergens.Ryby": "Fish", "allergens.Orzeszki ziemne": "Peanuts", "allergens.Soja": "Soy", "allergens.Mleko": "Milk", "allergens.Orzechy": "Nuts", "allergens.Seler": "Celery", "allergens.Gorczyca": "Mustard", "allergens.Sezam": "Sesame", "allergens.Dwutlenek siarki": "Sulphur dioxide", "allergens.Łubin": "Lupin", "allergens.Mięczaki": "Molluscs",
 });
 
-interface I18nContextValue { language: Language; t: (key: string, values?: Record<string, string | number>) => string; }
+interface I18nContextValue { setGuestLanguage: (value: Language) => void; language: Language; t: (key: string, values?: Record<string, string | number>) => string; }
 const I18nContext = createContext<I18nContextValue | null>(null);
 
 export function translator(language: Language) {
@@ -212,9 +212,17 @@ export function translator(language: Language) {
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const language: Language = user?.language === "en" ? "en" : "pl";
+  const [guest, setGuest] = useState<Language>(() => {
+    try { return localStorage.getItem("pastry-language") === "en" ? "en" : "pl"; }
+    catch { return "pl"; }
+  });
+  const setGuestLanguage = useCallback((value: Language) => {
+    setGuest(value);
+    try { localStorage.setItem("pastry-language", value); } catch { /* Storage can be disabled. */ }
+  }, []);
+  const language = user?.language ?? guest;
   useEffect(() => { document.documentElement.lang = language; }, [language]);
-  const value = useMemo(() => ({ language, t: translator(language) }), [language]);
+  const value = useMemo(() => ({ language, setGuestLanguage, t: translator(language) }), [language, setGuestLanguage]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 export function useI18n() {

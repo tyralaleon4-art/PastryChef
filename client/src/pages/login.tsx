@@ -136,7 +136,7 @@ export default function Login() {
                       autoComplete={signup ? "new-password" : "current-password"}
                     />
                   </div>
-                  {signup && error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+                  {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                   <Button
                     type="submit"
                     className="w-full h-12 text-base font-semibold mt-2"

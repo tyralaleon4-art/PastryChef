@@ -1,3 +1,4 @@
+import { EntryIntro } from "@/components/entry-intro";
 import { DemoBanner } from "@/components/demo-banner";
 import { accessExpired } from "@shared/subscription";
 import { Switch, Route, Redirect } from "wouter";
@@ -20,6 +21,7 @@ const Calculator = lazy(() => import("@/pages/calculator"));
 const ProductionPlan = lazy(() => import("@/pages/production-plan"));
 const Reports = lazy(() => import("@/pages/reports"));
 const AIChat = lazy(() => import("@/pages/ai-chat"));
+const Landing = lazy(() => import("@/pages/landing"));
 const Login = lazy(() => import("@/pages/login"));
 const Admin = lazy(() => import("@/pages/admin"));
 const Settings = lazy(() => import("@/pages/settings"));
@@ -72,7 +74,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, EBState> {
 
 // ─── Protected Router ──────────────────────────────────────────────────────────
 function ProtectedRouter() {
-  const { user, isLoading, logout } = useAuth();
+  const { user, isLoading, logout, showIntro, finishIntro } = useAuth();
   const [, refresh] = useState(0);
   const [failed, setFailed] = useState(false);
   const expires = user?.subscriptionExpiresAt;
@@ -95,7 +97,12 @@ function ProtectedRouter() {
   if (!user) {
     return (
       <Suspense fallback={<PageLoader />}>
-        <Login />
+        <Switch>
+          <Route path="/" component={Landing} />
+          <Route path="/login" component={Login} />
+          <Route path="/register" component={Login} />
+          <Route><Redirect to="/" /></Route>
+        </Switch>
       </Suspense>
     );
   }
@@ -132,6 +139,7 @@ function ProtectedRouter() {
         </Switch>
       </Suspense>
       <BottomNav />
+      {showIntro && <EntryIntro onFinish={finishIntro} />}
     </>
   );
   if (!user.isDemo) return pages;

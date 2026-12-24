@@ -1,5 +1,5 @@
 import type { SubscriptionStatus } from "@shared/subscription";
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { createContext, useContext, useState, useCallback, ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -20,6 +20,8 @@ interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   isAdmin: boolean;
+  showIntro: boolean;
+  finishIntro: () => void;
   login: (username: string, password: string) => Promise<void>;
   register: (username: string, password: string, email?: string, displayName?: string) => Promise<void>;
   startDemo: (language?: "pl" | "en") => Promise<void>;
@@ -30,6 +32,12 @@ const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
+  const [showIntro, setShowIntro] = useState(false);
+  const finishIntro = useCallback(() => setShowIntro(false), []);
+  const enter = (account: User) => {
+    setShowIntro(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    queryClient.setQueryData(["/api/auth/me"], account);
+  };
 
   const { data: user, isLoading } = useQuery<User | null>({
     queryKey: ["/api/auth/me"],
@@ -45,7 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return res.json();
     },
     onSuccess: (data) => {
-      queryClient.setQueryData(["/api/auth/me"], data);
+      enter(data);
       // Invalidate everything EXCEPT /api/auth/me to avoid a race condition where
       // the refetch arrives before the session is fully persisted in the DB
       queryClient.invalidateQueries({
@@ -60,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return res.json();
     },
     onSuccess: (data) => {
-      queryClient.setQueryData(["/api/auth/me"], data);
+      enter(data);
       queryClient.invalidateQueries({
         predicate: (query) => query.queryKey[0] !== "/api/auth/me",
       });
@@ -72,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await apiRequest("POST", "/api/auth/logout");
     },
     onSuccess: () => {
+      finishIntro();
       queryClient.setQueryData(["/api/auth/me"], null);
       queryClient.clear();
     },
@@ -90,7 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const demo: User = await response.json();
     await queryClient.cancelQueries();
     queryClient.removeQueries({ predicate: q => q.queryKey[0] !== "/api/auth/me" });
-    queryClient.setQueryData(["/api/auth/me"], demo);
+    enter(demo);
   };
 
   const logout = async () => {
@@ -101,6 +110,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider value={{
       user: user ?? null,
       isLoading,
+      showIntro,
+      finishIntro,
       isAdmin: user?.role === "admin",
       login,
       register,
