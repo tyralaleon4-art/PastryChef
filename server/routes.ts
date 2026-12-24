@@ -6,7 +6,7 @@ import { storage } from "./storage";
 import { registerChatRoutes } from "./replit_integrations/chat";
 import { registerAIRoutes } from "./ai-routes";
 import { requireSubscription, requireAuth, requireAdmin, hashPassword, verifyPassword } from "./auth";
-import { loginRateLimiter } from "./rate-limit";
+import { createRateLimiter, loginRateLimiter } from "./rate-limit";
 import { renderProductionPlanPrint } from "./production-plan-print";
 import { 
   insertCategorySchema, 
@@ -51,10 +51,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerRecipeSharing(app);
 
   // ==================== AUTH ROUTES ====================
-  app.post("/api/auth/register", (_req, res) => {
-    return res.status(403).json({
-      message: "Rejestracja jest wyłączona. Konta tworzy administrator. / Registration is disabled. Accounts are created by an administrator.",
-    });
+  const registrationLimit = createRateLimiter({
+    windowMs: 15 * 60 * 1000, max: 10,
+    keyGenerator: req => req.ip || req.socket.remoteAddress || "unknown",
+    message: "Too many registration attempts",
+  });
+  const registration = z.object({
+    username: z.string().trim().min(1).max(64).regex(/^\S+$/),
+    email: z.string().trim().email().max(254).toLowerCase(),
+    password: z.string().min(8).refine(value => Buffer.byteLength(value) <= 72 && !!value.trim()),
+  });
+  app.post("/api/auth/register", registrationLimit, async (req, res) => {
+    if (req.session.userId) return res.status(403).json({ message: "Already signed in" });
+    const input = registration.safeParse(req.body);
+    if (!input.success) return res.status(400).json({ code: "INVALID_REGISTRATION" });
+    try {
+      const { username, email, password } = input.data;
+      const user = await storage.registerTrial(username, email, await hashPassword(password));
+      if (!user) return res.status(409).json({ code: "ACCOUNT_EXISTS" });
+      const sessionError = () => res.status(500).json({ code: "ACCOUNT_CREATED_LOGIN_REQUIRED" });
+      req.session.regenerate(error => {
+        if (error) return sessionError();
+        req.session.userId = user.id;
+        req.session.userRole = user.role;
+        req.session.save(saveError => {
+          if (saveError) return sessionError();
+          const { password: _, billingCustomerId: _billing, ...safeUser } = user;
+          res.status(201).json(safeUser);
+        });
+      });
+    } catch {
+      res.status(500).json({ message: "Registration failed" });
+    }
   });
 
   app.post("/api/auth/login", loginRateLimiter, async (req, res) => {

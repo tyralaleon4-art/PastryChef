@@ -147,6 +147,22 @@ export class DatabaseStorage implements IStorage {
     return user || undefined;
   }
 
+  async registerTrial(username: string, email: string, passwordHash: string) {
+    return db.transaction(async tx => {
+      // Serialize public signups so case variants cannot race each other.
+      await tx.execute(sql`select pg_advisory_xact_lock(3784162)`);
+      const [taken] = await tx.select({ id: users.id }).from(users).where(
+        sql`lower(${users.username}) = lower(${username}) OR lower(trim(${users.email})) = lower(${email})`
+      ).limit(1);
+      if (taken) return undefined;
+      const [account] = await tx.insert(users).values({
+        username, email, password: passwordHash, role: "user", subscriptionStatus: "trial",
+        subscriptionExpiresAt: new Date(Date.now() + 30 * 86400000),
+      }).onConflictDoNothing().returning();
+      return account;
+    });
+  }
+
   async createUser(insertUser: InsertUser): Promise<User> {
     const [user] = await db.insert(users).values(insertUser).returning();
     return user;

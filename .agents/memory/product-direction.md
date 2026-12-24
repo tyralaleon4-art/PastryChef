@@ -7,11 +7,9 @@ description: Durable product and account-isolation decisions for the Pastry Pro 
 
 The app is being sold commercially to Polish patisserie / commercial-kitchen
 clients as **yearly per-user access** (~500 zł). The business model relies on the
-existing per-user data isolation + admin user management: the admin creates an
-account per paying buyer.
+existing per-user data isolation + admin user management: the admin manages paid access. Users can also sign up themselves.
 
-**Why:** owner sells access; there is no self-serve billing, so admin-created
-accounts are the delivery mechanism.
+**Why:** the owner requested „żeby można się było normalnie rejestrowac a nie tylko administrator tworzył konta”. Self-registration is distinct from paid access.
 
 **How to apply:**
 - The product name is **Pastry Pro**, attributed as **by Leon Tyrała**.

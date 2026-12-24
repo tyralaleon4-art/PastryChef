@@ -1,5 +1,5 @@
 import { accessExpired } from "@shared/subscription";
-import { Switch, Route } from "wouter";
+import { Switch, Route, Redirect } from "wouter";
 import { useState, useEffect, Component, ReactNode, Suspense, lazy } from "react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -116,6 +116,7 @@ function ProtectedRouter() {
     <>
       <Suspense fallback={<PageLoader />}>
         <Switch>
+          <Route path="/register"><Redirect to="/" /></Route>
           <Route path="/" component={Dashboard} />
           <Route path="/recipes" component={Recipes} />
           <Route path="/ingredients" component={Ingredients} />
