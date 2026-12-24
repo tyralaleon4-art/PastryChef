@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
 import { ArrowRight, Calculator, Check, CirclePlay, FileText, Layers, Loader2, Play, Ruler, ShoppingBasket, Smartphone } from 'lucide-react';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useI18n } from '@/i18n';
@@ -29,6 +30,14 @@ function Film({ pl }: { pl: boolean }) {
 export default function Landing() {
   const { language, setGuestLanguage, t } = useI18n();
   const { startDemo } = useAuth();
+  useEffect(() => {
+    const root = document.documentElement;
+    const previous = root.style.scrollBehavior;
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) root.style.scrollBehavior = 'smooth';
+    const anchor = window.location.hash.slice(1);
+    if (['about', 'features', 'steps'].includes(anchor)) document.getElementById(anchor)?.scrollIntoView({ behavior: 'instant' });
+    return () => { root.style.scrollBehavior = previous; };
+  }, []);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState<'limit' | 'failed' | null>(null);
   const pl = language === 'pl';
@@ -43,6 +52,23 @@ export default function Landing() {
   ] as const;
   const steps = pl ? ['Dodaj ceny swoich surowców','Zapisz receptury i półprodukty','Przeliczaj ranty, koszty i plany produkcji w sekundy']
     : ['Enter your ingredient prices','Save recipes and components','Scale pans, calculate costs and plan production in seconds'];
+  const highlights = [
+    tr('Stworzone w prawdziwej pracowni', 'Built in a working pastry kitchen'),
+    tr('100% prywatności Twoich receptur', 'Your recipes stay private'),
+    tr('Rozwijane razem z polskimi cukiernikami', 'Developed with Polish pastry chefs'),
+  ];
+  const questions = [
+    [tr('Czy moje receptury są widoczne dla innych użytkowników?', 'Can other users see my recipes?'),
+      tr('Nie. Twoje przepisy, półprodukty, kalkulacje i plany produkcji są przypisane wyłącznie do Twojego konta. Inne pracownie ich nie widzą. Jeśli udostępnisz klientowi link, zobaczy on kartę ze składem i alergenami, a nie pełną recepturę.', 'No. Your recipes, components, calculations and production plans belong to your account. Other pastry kitchens cannot see them. If you share a link with a customer, they see the ingredients and allergens, not the full recipe.')],
+    [tr('Czy aplikacja działa na telefonie w pracowni?', 'Can I use the app on my phone in the kitchen?'),
+      tr('Tak. Pastry Pro działa w przeglądarce na iPhonie i Androidzie. Możesz też dodać aplikację (PWA) do ekranu głównego i otwierać ją jednym dotknięciem.', 'Yes. Pastry Pro runs in your browser on iPhone and Android. Add the web app (PWA) to your home screen to open it with one tap.')],
+    [tr('Czy muszę wpisywać wszystkie ceny składników od zera?', 'Do I have to enter every ingredient price from scratch?'),
+      tr('Nie. Na start dostajesz własną bazę podstawowych składników. W kilka sekund dopasujesz ceny do oferty swojej hurtowni.', 'No. You start with your own catalog of common ingredients. Adjust prices to match your supplier’s rates in seconds.')],
+    [tr('Czy mogę przeliczać torty z półproduktami i różnymi średnicami rantów?', 'Can I scale cakes with reusable components for different pan sizes?'),
+      tr('Tak. Biszkopt, żelkę czy krem zapisujesz raz jako półprodukt i dodajesz do wielu tortów. Wybierasz średnicę rantu i jednym kliknięciem przeliczasz proporcje.', 'Yes. Save a sponge, jelly or cream once and reuse it in multiple cakes. Choose the new pan diameter and scale the quantities in one click.')],
+    [tr('Co się stanie z moimi recepturami po 30-dniowym okresie próbnym?', 'What happens to my recipes after the 30-day trial?'),
+      tr('Nic nie przepada. Twoje dane pozostają bezpiecznie zapisane. Po przedłużeniu dostępu od razu wracasz do pracy na swoich recepturach.', 'Nothing is lost. Your data stays safely stored. Once you renew access, you can pick up right where you left off.')],
+  ];
   async function openDemo() {
     if (busy) return;
     setBusy(true);
@@ -59,11 +85,11 @@ export default function Landing() {
     return <div className={bottom ? 'mt-10 text-center' : 'mt-8'}>
       <div className={`flex gap-3 flex-col sm:flex-row flex-wrap ${bottom ? 'justify-center sm:flex-row-reverse' : ''}`}>
         <Button asChild className="h-[52px] px-5 lg:max-xl:px-3 lg:max-xl:text-[13px] font-semibold rounded-xl bg-[#2B1B17]">
-          <Link to={signup}>{bottom ? tr('Załóż konto','Sign up') : tr('Załóż darmowe konto (30 dni)','Create a free account (30 days)')} <ArrowRight /></Link>
+          <Link to={signup}>{tr('Załóż darmowe konto (30 dni)','Create a free account (30 days)')} <ArrowRight /></Link>
         </Button>
         <Button variant="outline" className="h-[52px] px-5 lg:max-xl:px-3 lg:max-xl:text-[13px] rounded-xl font-semibold border-[#b9a699] bg-transparent" onClick={openDemo} disabled={busy} aria-busy={busy}>
           {busy ? <Loader2 className="animate-spin" /> : <CirclePlay />}
-          {busy ? tr('Otwieram demo…','Opening demo…') : bottom ? tr('Wypróbuj Demo','Try the demo') : tr('Wypróbuj wersję Demo','Try the interactive demo')}
+          {busy ? tr('Otwieram demo…','Opening demo…') : bottom ? tr('Wypróbuj Demo (bez rejestracji)','Try the demo (no sign-up)') : tr('Wypróbuj wersję Demo','Try the interactive demo')}
         </Button>
       </div>
       {error && <p role="alert" className="text-destructive text-sm mt-3">{error === 'limit' ? tr('Zbyt wiele prób. Spróbuj za minutę.','Too many attempts. Try again in a minute.') : tr('Nie udało się otworzyć demo. Spróbuj ponownie.','Could not start the demo. Please try again.')}</p>}
@@ -73,9 +99,10 @@ export default function Landing() {
     <header className="border-b border-[#E6DDD2]">
       <nav className={`${width} flex flex-wrap items-center justify-between py-4 md:py-5 gap-3 text-sm font-medium`}>
         <a href="#" className="flex items-center gap-3 font-heading text-[22px] tracking-tight font-bold"><img src="/logo-pastry-pro-dark.png" className="size-11 rounded-xl" alt="" />Pastry Pro</a>
-        <div className="hidden lg:flex gap-8 text-[#59463c]">
+        <div className="order-last lg:order-none flex w-full lg:w-auto justify-between lg:gap-5 xl:gap-8 text-[13px] sm:text-sm text-[#59463c] pt-2 lg:pt-0">
           <a href="#features" className="hover:underline">{tr('Funkcje','Features')}</a>
           <a href="#steps" className="hover:underline">{tr('Jak to działa','How it works')}</a>
+          <a href="#about" className="hover:underline">{tr('O twórcy','About the creator')}</a>
         </div>
         <div className="flex items-center gap-1 font-semibold text-xs sm:ml-auto lg:ml-0" aria-label={tr('Język','Language')}>
           {(['pl','en'] as const).map(lang => <button key={lang} onClick={() => setGuestLanguage(lang)} disabled={busy} aria-pressed={language === lang}
@@ -117,6 +144,49 @@ export default function Landing() {
         <ol className="grid md:grid-cols-3 gap-8 mt-12">{steps.map((step,i) => <li key={step} className="flex gap-4 items-start font-heading font-semibold text-lg">
           <span className="font-mono text-accent text-2xl">0{i+1}</span>{step}
         </li>)}</ol>
+      </section>
+      <section id="about" className={`${width} grid items-center gap-8 lg:gap-16 md:grid-cols-[0.8fr_1.2fr] mb-16 lg:mb-20 rounded-3xl border border-[#E6DDD2] bg-[#fffdfa] p-5 sm:p-9 lg:p-14`}>
+        <div className="order-last md:order-first">
+          <figure className="bg-[#2B1B17] rounded-2xl overflow-hidden text-center text-[#F7F3EE]">
+            <img src="/logo-pastry-pro-dark.png" alt="" loading="lazy" className="w-full h-52 lg:h-64 object-contain py-8" />
+            <figcaption className="mx-5 border-t border-[#A47551]/60 py-5 text-sm">Leon Tyrała — {tr('twórca Pastry Pro','creator of Pastry Pro')}</figcaption>
+          </figure>
+          <ul className="mt-6 space-y-3 text-sm font-medium">{highlights.map(item => <li key={item} className="flex items-start gap-3">
+            <Check className="shrink-0 text-accent" size={19} />{item}
+          </li>)}</ul>
+        </div>
+        <div>
+          <p className="font-mono uppercase text-xs tracking-[0.12em] text-[#A47551]">{tr('OD CUKIERNIKA DLA CUKIERNIKÓW','BY A PASTRY CHEF, FOR PASTRY CHEFS')}</p>
+          <h2 className={`${heading} !text-left mt-4 mb-6`}>{tr('Najlepiej wiemy, czego naprawdę brakuje nam przy blacie.', 'We know best what’s truly missing in the pastry kitchen.')}</h2>
+          <div className="text-[#59463c] leading-relaxed space-y-4">
+            {pl ? <>
+              <p>Nazywam się <strong>Leon Tyrała</strong> i na co dzień pracuję jako cukiernik. Zbudowałem Pastry Pro z czystej frustracji: gotowe programy gastronomiczne są robione pod restauracje, a nie pod pracownie cukiernicze — brakuje im półproduktów, szybkiego przeliczania rantów i prostego liczenia realnego kosztu tortu razem z pudełkiem i podkładem.</p>
+              <p>Z kolei Excel po kilku miesiącach zamienia się w chaos. Pastry Pro powstało dokładnie pod naszą codzienną pracę: ma być szybkie na telefonie w pracowni, przejrzyste co do grama i złotówki, i zdejmować z głowy papierologię, żebyś mógł zająć się tym, co robisz najlepiej.</p>
+            </> : <>
+              <p>I’m <strong>Leon Tyrała</strong>, a working pastry chef. I built Pastry Pro out of sheer frustration. Most kitchen software is made for restaurants, not pastry chefs. It lacks reusable components, quick cake ring conversions and a simple way to calculate the real cost of a cake, including the box and board.</p>
+              <p>After a few months, Excel turns into a mess, too. I built Pastry Pro for our daily work: it’s quick to use on a phone in the kitchen, accounts for every gram and złoty, and cuts down on paperwork so you can focus on what you do best.</p>
+            </>}
+          </div>
+        </div>
+      </section>
+      <section className="border-y border-[#E6DDD2] bg-[#fffdfa] py-14 lg:py-20">
+        <div className={`${width} max-w-3xl`}>
+          <h2 className={heading}>{tr('Najczęściej zadawane pytania','Frequently asked questions')}</h2>
+          <Accordion type="single" collapsible className="mt-8">
+            {questions.map(([question,answer],i) => <AccordionItem key={i} value={`faq-${i}`}>
+              <AccordionTrigger className="text-left font-semibold py-5 gap-5 [&>svg]:text-accent">{question}</AccordionTrigger>
+              <AccordionContent className="text-base leading-relaxed text-muted-foreground pr-6 pb-5">{answer}</AccordionContent>
+            </AccordionItem>)}
+          </Accordion>
+        </div>
+      </section>
+      <section className={`${width} text-center py-16 lg:py-20`}>
+        <p className="font-mono uppercase text-xs tracking-[0.12em] text-[#885b3b]">{tr('Dlaczego to się zwraca', 'Why it pays off')}</p>
+        <h2 className={`${heading} mt-4 mx-auto max-w-3xl`}>{tr('Jeden źle wyceniony tort kosztuje więcej niż miesiąc z Pastry Pro.', 'One underpriced cake costs more than a month of Pastry Pro.')}</h2>
+        <p className="mt-6 mx-auto max-w-2xl leading-relaxed text-[#59463c]"><strong>{tr('30 dni pełnego dostępu za darmo (bez podawania karty)', '30 days of full access for free (no card required)')}</strong> {tr('— sprawdź na własnych recepturach, czy oszczędza Ci czas i pilnuje marży.', '— try it with your own recipes to see how much time you save and how it helps protect your margins.')}</p>
+        <ul className="mt-8 mx-auto w-fit flex flex-col lg:flex-row gap-4 lg:gap-8 text-sm text-left">
+          {[tr('Zero zobowiązań na start','No commitment to get started'),tr('Twoje receptury są wyłącznie Twoje','Your recipes are yours alone'),tr('Działa od razu na telefonie i komputerze','Works right away on mobile and desktop')].map(item => <li key={item} className="flex gap-2"><Check size={18} className="text-accent shrink-0" />{item}</li>)}
+        </ul>
         {actions(true)}
       </section>
     </main>
