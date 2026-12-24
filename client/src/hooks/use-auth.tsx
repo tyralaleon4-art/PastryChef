@@ -20,7 +20,7 @@ interface AuthContextType {
   isLoading: boolean;
   isAdmin: boolean;
   login: (username: string, password: string) => Promise<void>;
-  register: (username: string, password: string, email: string) => Promise<void>;
+  register: (username: string, password: string, email?: string, displayName?: string) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -53,8 +53,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   const registerMutation = useMutation({
-    mutationFn: async ({ username, password, email }: { username: string; password: string; email: string }) => {
-      const res = await apiRequest("POST", "/api/auth/register", { username, password, email });
+    mutationFn: async ({ username, password, email, displayName }: { username: string; password: string; email?: string; displayName?: string }) => {
+      const res = await apiRequest("POST", "/api/auth/register", { username, password, email, displayName });
       return res.json();
     },
     onSuccess: (data) => {
@@ -79,8 +79,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await loginMutation.mutateAsync({ username, password });
   };
 
-  const register = async (username: string, password: string, email: string) => {
-    await registerMutation.mutateAsync({ username, password, email });
+  const register = async (username: string, password: string, email?: string, displayName?: string) => {
+    await registerMutation.mutateAsync({ username, password, email, displayName });
   };
 
   const logout = async () => {

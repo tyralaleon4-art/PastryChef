@@ -148,19 +148,24 @@ export class DatabaseStorage implements IStorage {
     return user || undefined;
   }
 
-  async registerTrial(username: string, email: string, passwordHash: string) {
+  async registerTrial(username: string, email: string | null, passwordHash: string, displayName: string | null) {
     return db.transaction(async tx => {
       // Serialize public signups so case variants cannot race each other.
       await tx.execute(sql`select pg_advisory_xact_lock(3784162)`);
-      const [taken] = await tx.select({ id: users.id }).from(users).where(
-        sql`lower(${users.username}) = lower(${username}) OR lower(trim(${users.email})) = lower(${email})`
-      ).limit(1);
-      if (taken) return undefined;
+      const [taken] = await tx.select({ id: users.id }).from(users)
+        .where(sql`lower(trim(${users.username})) = ${username}`).limit(1);
+      if (taken) return "USERNAME_TAKEN" as const;
+      if (email) {
+        const [duplicate] = await tx.select({ id: users.id }).from(users)
+          .where(sql`lower(trim(${users.email})) = ${email}`).limit(1);
+        if (duplicate) return "EMAIL_TAKEN" as const;
+      }
       const [account] = await tx.insert(users).values({
-        username, email, password: passwordHash, role: "user", subscriptionStatus: "trial",
+        username, email, displayName, password: passwordHash, role: "user", subscriptionStatus: "trial",
         subscriptionExpiresAt: new Date(Date.now() + 30 * 86400000),
       }).onConflictDoNothing().returning();
-      if (account) await seedCatalog(tx, account.id);
+      if (!account) return "USERNAME_TAKEN" as const;
+      await seedCatalog(tx, account.id);
       return account;
     });
   }

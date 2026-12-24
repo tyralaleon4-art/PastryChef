@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { useLocation } from "wouter";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useLocation, useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,7 +14,10 @@ import { BRANDING } from "@/config/branding";
 export default function Login() {
   const { login, register } = useAuth();
   const [location, setLocation] = useLocation();
-  const signup = location === "/register";
+  const search = useSearch();
+  const signup = location === "/register" || new URLSearchParams(search).get("mode") === "register";
+  const mode = signup ? "register" : "login";
+  const [displayName, setDisplayName] = useState("");
   const { toast } = useToast();
   const { t, language } = useI18n();
   const [isLoading, setIsLoading] = useState(false);
@@ -28,21 +32,22 @@ export default function Login() {
     setError("");
     setIsLoading(true);
     try {
-      if (signup) await register(loginForm.username, loginForm.password, email);
+      if (signup) await register(loginForm.username, loginForm.password, email.trim(), displayName.trim());
       else await login(loginForm.username, loginForm.password);
       setLocation("/");
     } catch (err: any) {
       if (signup) {
         const message = String(err.message);
         if (message.includes("ACCOUNT_CREATED_LOGIN_REQUIRED")) {
-          setLocation("/");
+          setLocation("/login");
           toast({ title: pl ? "Konto utworzone. Zaloguj się." : "Account created. Please sign in." });
         } else if (message.startsWith("409:")) {
-          setError(pl ? "Nazwa użytkownika lub e-mail są już zajęte." : "Username or email already in use.");
+          setError(message.includes("EMAIL_TAKEN")
+            ? (pl ? "Ten adres e-mail jest już używany." : "Email already in use.") : t("login.usernameTaken"));
         } else if (message.startsWith("429:")) {
           setError(pl ? "Za dużo prób. Spróbuj za 15 minut." : "Too many attempts. Try again in 15 minutes.");
         } else if (message.startsWith("400:")) {
-          setError(pl ? "Sprawdź e-mail, nazwę bez spacji oraz hasło (min. 8 znaków, maks. 72 bajty)." : "Check your email, username without spaces and password (8 characters minimum, 72 bytes maximum).");
+          setError(pl ? "Sprawdź e-mail, login (min. 3 znaki bez spacji) oraz hasło (min. 6 znaków, maks. 72 bajty)." : "Check your email, username (3 or more characters without spaces) and password (6 characters minimum, 72 bytes maximum).");
         } else setError(t("login.registrationFailed"));
         return;
       }
@@ -65,71 +70,83 @@ export default function Login() {
       <div className="w-full max-w-md">
 
         <Card className="shadow-sm">
-          <CardHeader className="items-center text-center space-y-0 px-6 pt-10 pb-7 sm:px-10">
+          <CardHeader className="items-center pt-6 pb-5">
             <h1>
               <img src="/pastry-pro-signature.png" alt={`${BRANDING.productName} by ${BRANDING.creatorName}`}
-                className={signup ? "w-auto h-32 object-contain" : "w-auto h-48 object-contain"} />
+                className="w-auto h-32 object-contain" />
             </h1>
-            {signup && <h2 className="text-xl font-bold pt-4">{t("login.createAccount")}</h2>}
-            <CardDescription className="pt-3">{signup ? (pl ? "Wypróbuj Pastry Pro bezpłatnie przez 30 dni." : "Try Pastry Pro free for 30 days.") : t("login.continue")}</CardDescription>
           </CardHeader>
-          <CardContent className="px-6 pb-10 sm:px-10">
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="login-username" className="text-foreground/80 font-medium">{t("login.username")}</Label>
-                <Input
-                  id="login-username"
-                  type="text"
-                  placeholder={t(signup ? "login.chooseUsername" : "login.enterUsername")}
-                  maxLength={signup ? 64 : undefined}
-                  pattern={signup ? "\\S+" : undefined}
-                  style={{ fontSize: '16px' }}
-                  value={loginForm.username}
-                  onChange={e => setLoginForm(f => ({ ...f, username: e.target.value.trim() }))}
-                  required
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                />
-              </div>
-              {signup && <div className="space-y-1.5">
-                <Label htmlFor="register-email">E-mail</Label>
-                <Input id="register-email" type="email" autoComplete="email" required maxLength={254}
-                  className="text-base" value={email} onChange={e => setEmail(e.target.value)} />
-              </div>}
-              <div className="space-y-1.5">
-                <Label htmlFor="login-password" className="text-foreground/80 font-medium">{t("login.password")}</Label>
-                <Input
-                  id="login-password"
-                  type="password"
-                  placeholder={signup ? (pl ? "Minimum 8 znaków" : "At least 8 characters") : t("login.enterPassword")}
-                  minLength={signup ? 8 : undefined}
-                  style={{ fontSize: '16px' }}
-                  value={loginForm.password}
-                  onChange={e => setLoginForm(f => ({ ...f, password: e.target.value }))}
-                  required
-                  autoComplete={signup ? "new-password" : "current-password"}
-                />
-              </div>
-              {signup && error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-              <Button
-                type="submit"
-                className="w-full h-12 text-base font-semibold mt-2"
-                disabled={isLoading}
-              >
-                {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{t(signup ? "login.creatingAccount" : "login.loggingIn")}</> : t(signup ? "login.createAccount" : "login.signIn")}
-              </Button>
-            </form>
-            <p className="text-center text-sm mt-5 text-muted-foreground">
-              {signup ? (pl ? "Masz już konto?" : "Already registered?") : (pl ? "Nie masz konta?" : "New to Pastry Pro?")} {" "}
-              <button type="button" disabled={isLoading} className="font-semibold text-primary underline underline-offset-4" onClick={() => {
-                setError("");
-                setLoginForm({ username: "", password: "" });
-                setEmail("");
-                setLocation(signup ? "/" : "/register");
-              }}>{signup ? t("login.signIn") : (pl ? "Załóż konto" : "Sign up")}</button>
-            </p>
+          <CardContent className="px-6 pb-7 sm:px-10">
+            <Tabs value={mode} onValueChange={value => {
+              setError("");
+              setLoginForm({ username: "", password: "" });
+              setEmail("");
+              setDisplayName("");
+              setLocation(value === "register" ? "/login?mode=register" : "/login");
+            }}>
+              <TabsList className="grid grid-cols-2 h-11" aria-label={pl ? "Dostęp do konta" : "Account access"}>
+                <TabsTrigger value="login" disabled={isLoading}>{t("login.signIn")}</TabsTrigger>
+                <TabsTrigger value="register" disabled={isLoading}>{pl ? "Załóż konto" : "Sign up"}</TabsTrigger>
+              </TabsList>
+              <TabsContent key={mode} value={mode}>
+                <CardDescription className="text-center pt-2 pb-5">
+                  {signup ? (pl ? "30 dni za darmo, bez podawania karty" : "30 days free, no card required") : t("login.continue")}
+                </CardDescription>
+                <form onSubmit={handleLogin} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="login-username" className="text-foreground/80 font-medium">{t("login.username")}</Label>
+                    <Input
+                      id="login-username"
+                      type="text"
+                      placeholder={t(signup ? "login.chooseUsername" : "login.enterUsername")}
+                      minLength={signup ? 3 : undefined}
+                      maxLength={signup ? 64 : undefined}
+                      pattern={signup ? "\\S+" : undefined}
+                      style={{ fontSize: '16px' }}
+                      value={loginForm.username}
+                      onChange={e => setLoginForm(f => ({ ...f, username: e.target.value.trim() }))}
+                      required
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                    />
+                  </div>
+                  {signup && <div className="space-y-1.5">
+                    <Label htmlFor="register-name">{pl ? "Nazwa pracowni lub imię" : "Studio or first name"} <span className="font-normal text-muted-foreground">({t("login.optional")})</span></Label>
+                    <Input id="register-name" autoComplete="organization" maxLength={120} value={displayName}
+                      style={{ fontSize: '16px' }} onChange={e => setDisplayName(e.target.value)} />
+                  </div>}
+                  {signup && <div className="space-y-1.5">
+                    <Label htmlFor="register-email">E-mail <span className="font-normal text-muted-foreground">({t("login.optional")})</span></Label>
+                    <Input id="register-email" type="email" autoComplete="email" maxLength={254}
+                      className="text-base" value={email} onChange={e => setEmail(e.target.value)} />
+                  </div>}
+                  <div className="space-y-1.5">
+                    <Label htmlFor="login-password" className="text-foreground/80 font-medium">{t("login.password")}</Label>
+                    <Input
+                      id="login-password"
+                      type="password"
+                      placeholder={signup ? t("login.minPassword") : t("login.enterPassword")}
+                      minLength={signup ? 6 : undefined}
+                      style={{ fontSize: '16px' }}
+                      value={loginForm.password}
+                      onChange={e => setLoginForm(f => ({ ...f, password: e.target.value }))}
+                      required
+                      autoComplete={signup ? "new-password" : "current-password"}
+                    />
+                  </div>
+                  {signup && error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+                  <Button
+                    type="submit"
+                    className="w-full h-12 text-base font-semibold mt-2"
+                    disabled={isLoading}
+                  >
+                    {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{t(signup ? "login.creatingAccount" : "login.loggingIn")}</> : t(signup ? "login.createAccount" : "login.signIn")}
+                  </Button>
+                </form>
+              </TabsContent>
+            </Tabs>
           </CardContent>
         </Card>
 

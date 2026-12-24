@@ -116,6 +116,7 @@ function ProtectedRouter() {
     <>
       <Suspense fallback={<PageLoader />}>
         <Switch>
+          <Route path="/login"><Redirect to="/" /></Route>
           <Route path="/register"><Redirect to="/" /></Route>
           <Route path="/" component={Dashboard} />
           <Route path="/recipes" component={Recipes} />

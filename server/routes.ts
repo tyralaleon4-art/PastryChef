@@ -57,18 +57,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     message: "Too many registration attempts",
   });
   const registration = z.object({
-    username: z.string().trim().min(1).max(64).regex(/^\S+$/),
-    email: z.string().trim().email().max(254).toLowerCase(),
-    password: z.string().min(8).refine(value => Buffer.byteLength(value) <= 72 && !!value.trim()),
+    username: z.string().trim().toLowerCase().min(3).max(64).regex(/^\S+$/),
+    email: z.string().trim().toLowerCase().max(254).nullish().transform(value => value || null)
+      .pipe(z.string().email().nullable()),
+    displayName: z.string().trim().max(120).nullish().transform(value => value || null),
+    password: z.string().min(6).refine(value => Buffer.byteLength(value) <= 72 && !!value.trim()),
   });
   app.post("/api/auth/register", registrationLimit, async (req, res) => {
     if (req.session.userId) return res.status(403).json({ message: "Already signed in" });
     const input = registration.safeParse(req.body);
     if (!input.success) return res.status(400).json({ code: "INVALID_REGISTRATION" });
     try {
-      const { username, email, password } = input.data;
-      const user = await storage.registerTrial(username, email, await hashPassword(password));
-      if (!user) return res.status(409).json({ code: "ACCOUNT_EXISTS" });
+      const { username, email, displayName, password } = input.data;
+      const result = username === "demo_pastry_pro" ? "USERNAME_TAKEN"
+        : await storage.registerTrial(username, email, await hashPassword(password), displayName);
+      if (typeof result === "string") return res.status(409).json({
+        code: result, message: result === "USERNAME_TAKEN" ? "Username already taken" : "Email already in use",
+      });
+      const user = result;
       const sessionError = () => res.status(500).json({ code: "ACCOUNT_CREATED_LOGIN_REQUIRED" });
       req.session.regenerate(error => {
         if (error) return sessionError();
@@ -205,6 +211,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (language !== undefined && language !== "pl" && language !== "en") {
         return res.status(400).json({ message: "Language must be 'pl' or 'en'" });
       }
+      if (String(username).trim().toLowerCase() === "demo_pastry_pro") return res.status(409).json({ message: "Username reserved" });
       const existing = await storage.getUserByUsername(username);
       if (existing) {
         return res.status(409).json({ message: "Username already taken" });
@@ -225,6 +232,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!access.success) return res.status(400).json({ message: "Invalid email, subscription status or expiry date" });
       const { username, password, role, displayName, language } = req.body;
       const updateData: any = { ...access.data };
+      if (String(username).trim().toLowerCase() === "demo_pastry_pro") return res.status(409).json({ message: "Username reserved" });
       if (username) updateData.username = username;
       if (role) updateData.role = role;
       if (displayName !== undefined) updateData.displayName = displayName;
