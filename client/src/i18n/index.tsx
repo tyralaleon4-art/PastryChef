@@ -5,7 +5,7 @@ export type Language = "pl" | "en";
 export type TranslationValue = string | ((values: Record<string, string | number>) => string);
 
 const pl: Record<string, TranslationValue> = {
-  "ingredientSimilarity.title": "Podobne składniki już istnieją",
+  "ingredientSimilarity.title": "Składnik o tej nazwie już istnieje",
   "ingredientSimilarity.description": "Sprawdź nazwę, jednostkę i dostawcę. Możesz użyć istniejącej pozycji bez zapisywania zmian w tym formularzu. Nie zmieni to receptur ani nie scali składników.",
   "ingredientSimilarity.unit": "Jednostka",
   "ingredientSimilarity.noSupplier": "Nie podano",
@@ -14,7 +14,7 @@ const pl: Record<string, TranslationValue> = {
   "ingredientSimilarity.sameSupplier": "Ten sam dostawca lub brak dostawcy",
   "ingredientSimilarity.differentSupplier": "Inny dostawca",
   "ingredientSimilarity.useExisting": "Użyj istniejącej pozycji",
-  "ingredientSimilarity.saveSeparate": "To osobny produkt — chcę zapisać mimo podobieństwa.",
+  "ingredientSimilarity.saveSeparate": "Zapisz jako osobną pozycję (np. inny dostawca)",
   "ingredientSimilarity.checking": "Sprawdzanie podobnych składników…",
   "ingredientSimilarity.failed": "Nie udało się sprawdzić podobnych składników. Spróbuj ponownie zapisać formularz.",
   "ingredientSimilarity.selected": "Wybrano istniejący składnik",
@@ -77,7 +77,7 @@ const pl: Record<string, TranslationValue> = {
   "dashboard.recipeLibrary": "Biblioteka przepisów",
 };
 const en: Record<string, TranslationValue> = {
-  "ingredientSimilarity.title": "Similar ingredients already exist",
+  "ingredientSimilarity.title": "An ingredient with this name already exists",
   "ingredientSimilarity.description": "Check the name, unit and supplier. You can use an existing entry without saving this form. This will not change recipes or merge ingredients.",
   "ingredientSimilarity.unit": "Unit",
   "ingredientSimilarity.noSupplier": "Not specified",
@@ -86,7 +86,7 @@ const en: Record<string, TranslationValue> = {
   "ingredientSimilarity.sameSupplier": "Same supplier or neither specified",
   "ingredientSimilarity.differentSupplier": "Different supplier",
   "ingredientSimilarity.useExisting": "Use existing entry",
-  "ingredientSimilarity.saveSeparate": "This is a separate product — save despite the similarity.",
+  "ingredientSimilarity.saveSeparate": "Save as a separate item (e.g. different supplier)",
   "ingredientSimilarity.checking": "Checking similar ingredients…",
   "ingredientSimilarity.failed": "Could not check similar ingredients. Try saving the form again.",
   "ingredientSimilarity.selected": "Existing ingredient selected",

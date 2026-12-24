@@ -13,26 +13,35 @@ test("normalizes Polish accents, spaces, punctuation and case", () => {
   assert.equal(normalizeIngredientText("  MĄKA--ŁÓDZKA  "), "maka lodzka");
 });
 
-test("ranks matching unit and supplier first but retains different products", () => {
+test("ranks matching unit and supplier first among identical names", () => {
   const matches = findSimilarIngredients(catalog, { name: "maka pszenna", unit: "kg", supplier: "mlyn" });
   assert.equal(matches[0].id, "a");
   const different = matches.find(item => item.id === "b")!;
   assert.equal(different.sameUnit, false);
   assert.equal(different.sameSupplier, false);
   assert.equal(different.exactName, true);
-  assert.ok(matches.some(item => item.id === "c"));
-  assert.ok(!matches.some(item => item.id === "d"));
+  assert.deepEqual(matches.map(item => item.id), ["a", "b"]);
 });
 
 test("does not suggest the ingredient being edited", () => {
-  assert.ok(findSimilarIngredients(catalog, {
+  assert.deepEqual(findSimilarIngredients(catalog, {
     name: "Mąka pszenna", unit: "kg", excludeId: "a",
-  }).every(item => item.id !== "a"));
+  }).map(item => item.id), ["b"]);
 });
 
-test("recognizes spelling errors and partial names", () => {
-  assert.equal(findSimilarIngredients(catalog, { name: "Czekolda mleczna", unit: "kg" })[0].id, "d");
-  assert.equal(findSimilarIngredients(catalog, { name: "czekolada", unit: "kg" })[0].id, "d");
+test("rejects spelling errors and partial names", () => {
+  for (const name of ["Czekolda mleczna", "czekolada", "Mąka pszenna typ 501"]) {
+    assert.deepEqual(findSimilarIngredients(catalog, { name, unit: "kg" }), []);
+  }
+});
+
+test("only matches identical normalized names, not shared words", () => {
+  const match = (name: string, existing: string) => findSimilarIngredients(
+    [{ id: "test", name: existing, unit: "kg", supplier: null }], { name, unit: "kg" },
+  );
+  assert.deepEqual(match("masło 82%", "masło kakaowe"), []);
+  assert.deepEqual(match("barwnik czerwony wiśnia", "wiśnia mrożona"), []);
+  assert.equal(match("Masło 82%", "maslo 82%")[0]?.exactName, true);
 });
 
 test("ignores short, empty and unrelated names even with identical supplier and unit", () => {

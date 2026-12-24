@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
-import { ArrowRight, Calculator, Check, CirclePlay, FileText, Layers, Loader2, Play, Ruler, ShoppingBasket, Smartphone } from 'lucide-react';
+import { ArrowRight, Calculator, Check, CirclePlay, FileText, Layers, Loader2, Play, Ruler, ShoppingBasket, Smartphone, Medal, Trophy } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -52,14 +52,17 @@ export default function Landing() {
   ] as const;
   const steps = pl ? ['Dodaj ceny swoich surowców','Zapisz receptury i półprodukty','Przeliczaj ranty, koszty i plany produkcji w sekundy']
     : ['Enter your ingredient prices','Save recipes and components','Scale pans, calculate costs and plan production in seconds'];
-  const highlights = [
-    tr('Stworzone w prawdziwej pracowni', 'Built in a working pastry kitchen'),
-    tr('100% prywatności Twoich receptur', 'Your recipes stay private'),
-    tr('Rozwijane razem z polskimi cukiernikami', 'Developed with Polish pastry chefs'),
-  ];
+  const awards = [
+    [Trophy, tr('Kulinarny Puchar Świata 2026 (Luksemburg)', 'Culinary World Cup 2026 (Luxembourg)'),
+      tr('1. miejsce i 2 złote medale · Pastry Chef reprezentacji Polski', '1st place & 2 gold medals · Pastry Chef, Poland National Team')],
+    [Medal, tr('Mistrz Polski w Przygotowaniu Deseru 2026', 'Polish Dessert Champion 2026'),
+      tr('I miejsce · Expo Sweet', '1st place · Expo Sweet')],
+    [Medal, tr('Akademia Mistrzów Smaku by Belvedere', 'Academy of Taste Masters by Belvedere'),
+      tr('Najlepszy Cukiernik II edycji', 'Best Pastry Chef, 2nd Edition')],
+  ] as const;
   const questions = [
     [tr('Czy moje receptury są widoczne dla innych użytkowników?', 'Can other users see my recipes?'),
-      tr('Nie. Twoje przepisy, półprodukty, kalkulacje i plany produkcji są przypisane wyłącznie do Twojego konta. Inne pracownie ich nie widzą. Jeśli udostępnisz klientowi link, zobaczy on kartę ze składem i alergenami, a nie pełną recepturę.', 'No. Your recipes, components, calculations and production plans belong to your account. Other pastry kitchens cannot see them. If you share a link with a customer, they see the ingredients and allergens, not the full recipe.')],
+      tr('Nie, wszystkie Twoje przepisy, półprodukty, kalkulacje i plany produkcji są w 100% prywatne i przypisane wyłącznie do Twojego konta. Inne pracownie ich nie widzą. Jeśli udostępnisz klientowi link, zobaczy on kartę ze składem i alergenami, a nie pełną recepturę.', 'No. Your recipes, components, calculations and production plans are private and tied exclusively to your account. Other pastry kitchens cannot see them. If you share a link with a customer, they see the ingredients and allergens, not the full recipe.')],
     [tr('Czy aplikacja działa na telefonie w pracowni?', 'Can I use the app on my phone in the kitchen?'),
       tr('Tak. Pastry Pro działa w przeglądarce na iPhonie i Androidzie. Możesz też dodać aplikację (PWA) do ekranu głównego i otwierać ją jednym dotknięciem.', 'Yes. Pastry Pro runs in your browser on iPhone and Android. Add the web app (PWA) to your home screen to open it with one tap.')],
     [tr('Czy muszę wpisywać wszystkie ceny składników od zera?', 'Do I have to enter every ingredient price from scratch?'),
@@ -145,29 +148,35 @@ export default function Landing() {
           <span className="font-mono text-accent text-2xl">0{i+1}</span>{step}
         </li>)}</ol>
       </section>
-      <section id="about" className={`${width} grid items-center gap-8 lg:gap-16 md:grid-cols-[0.8fr_1.2fr] mb-16 lg:mb-20 rounded-3xl border border-[#E6DDD2] bg-[#fffdfa] p-5 sm:p-9 lg:p-14`}>
-        <div className="order-last md:order-first">
+      <section id="about" className={`${width} grid items-center gap-8 lg:gap-x-16 md:grid-cols-[0.8fr_1.2fr] mb-16 lg:mb-20 rounded-3xl border border-[#E6DDD2] bg-[#fffdfa] p-5 sm:p-9 lg:p-14`}>
+        <div className="order-2 md:order-first">
           <figure className="bg-[#2B1B17] rounded-2xl overflow-hidden text-center text-[#F7F3EE]">
-            <img src="/logo-pastry-pro-dark.png" alt="" loading="lazy" className="w-full h-52 lg:h-64 object-contain py-8" />
+            <img src="/logo-pastry-pro-dark.png" alt="" loading="lazy" className="w-full h-52 md:h-80 lg:h-96 object-contain py-10" />
             <figcaption className="mx-5 border-t border-[#A47551]/60 py-5 text-sm">Leon Tyrała — {tr('twórca Pastry Pro','creator of Pastry Pro')}</figcaption>
           </figure>
-          <ul className="mt-6 space-y-3 text-sm font-medium">{highlights.map(item => <li key={item} className="flex items-start gap-3">
-            <Check className="shrink-0 text-accent" size={19} />{item}
-          </li>)}</ul>
         </div>
         <div>
           <p className="font-mono uppercase text-xs tracking-[0.12em] text-[#A47551]">{tr('OD CUKIERNIKA DLA CUKIERNIKÓW','BY A PASTRY CHEF, FOR PASTRY CHEFS')}</p>
           <h2 className={`${heading} !text-left mt-4 mb-6`}>{tr('Najlepiej wiemy, czego naprawdę brakuje nam przy blacie.', 'We know best what’s truly missing in the pastry kitchen.')}</h2>
           <div className="text-[#59463c] leading-relaxed space-y-4">
             {pl ? <>
-              <p>Nazywam się <strong>Leon Tyrała</strong> i na co dzień pracuję jako cukiernik. Zbudowałem Pastry Pro z czystej frustracji: gotowe programy gastronomiczne są robione pod restauracje, a nie pod pracownie cukiernicze — brakuje im półproduktów, szybkiego przeliczania rantów i prostego liczenia realnego kosztu tortu razem z pudełkiem i podkładem.</p>
-              <p>Z kolei Excel po kilku miesiącach zamienia się w chaos. Pastry Pro powstało dokładnie pod naszą codzienną pracę: ma być szybkie na telefonie w pracowni, przejrzyste co do grama i złotówki, i zdejmować z głowy papierologię, żebyś mógł zająć się tym, co robisz najlepiej.</p>
+              <p>Nazywam się <strong>Leon Tyrała</strong>. Na co dzień zajmuję się nowoczesnym cukiernictwem i pracą z czekoladą — od codziennej produkcji, przez Mistrzostwa Polski w Przygotowaniu Deseru, po Kulinarny Puchar Świata 2026 w Luksemburgu, gdzie jako cukiernik reprezentacji Polski zdobyliśmy 1. miejsce i dwa złote medale.</p>
+              <p>Pastry Pro powstało dokładnie tam, gdzie widać każdą niedoskonałość narzędzi: przy blacie, pod presją czasu i co do grama. Większość programów gastronomicznych powstaje pod restauracje — brakuje w nich półproduktów, szybkiego przeliczania rantów i realnej wyceny wyrobów razem z opakowaniem i VAT-em. Dlatego stworzyłem narzędzie, które sam chciałem mieć na telefonie w pracy: szybkie, przejrzyste co do złotówki i uwalniające od Excela.</p>
             </> : <>
-              <p>I’m <strong>Leon Tyrała</strong>, a working pastry chef. I built Pastry Pro out of sheer frustration. Most kitchen software is made for restaurants, not pastry chefs. It lacks reusable components, quick cake ring conversions and a simple way to calculate the real cost of a cake, including the box and board.</p>
-              <p>After a few months, Excel turns into a mess, too. I built Pastry Pro for our daily work: it’s quick to use on a phone in the kitchen, accounts for every gram and złoty, and cuts down on paperwork so you can focus on what you do best.</p>
+              <p>My name is <strong>Leon Tyrała</strong>. I work in modern pastry and chocolate, from daily production to competing in the Polish Dessert Championships. At the 2026 Culinary World Cup in Luxembourg, I represented Poland as the team’s pastry chef. We took first place and won two gold medals.</p>
+              <p>I built Pastry Pro where every shortcoming of a tool shows up: at the workbench, under time pressure, when every gram counts. Most kitchen software is designed for restaurants. It doesn’t let you reuse components, quickly scale a recipe to a different cake ring or price a cake with packaging and VAT included. So I built the tool I wanted on my phone at work: quick to use, clear down to the last złoty, and a way to leave Excel behind.</p>
             </>}
           </div>
         </div>
+        <ul className="order-3 md:col-span-2 grid lg:grid-cols-3 gap-3 lg:gap-5">
+          {awards.map(([Icon, title, detail]) => <li key={title} className="flex gap-3 items-start rounded-2xl border border-[#E6DDD2] bg-[#F7F3EE] p-4 lg:p-5">
+            <Icon size={24} strokeWidth={1.7} aria-hidden="true" className="shrink-0 text-[#A47551]" />
+            <div>
+              <h3 className="font-bold leading-snug">{title}</h3>
+              <p className="mt-2 text-sm text-muted-foreground">{detail}</p>
+            </div>
+          </li>)}
+        </ul>
       </section>
       <section className="border-y border-[#E6DDD2] bg-[#fffdfa] py-14 lg:py-20">
         <div className={`${width} max-w-3xl`}>
@@ -185,7 +194,7 @@ export default function Landing() {
         <h2 className={`${heading} mt-4 mx-auto max-w-3xl`}>{tr('Jeden źle wyceniony tort kosztuje więcej niż miesiąc z Pastry Pro.', 'One underpriced cake costs more than a month of Pastry Pro.')}</h2>
         <p className="mt-6 mx-auto max-w-2xl leading-relaxed text-[#59463c]"><strong>{tr('30 dni pełnego dostępu za darmo (bez podawania karty)', '30 days of full access for free (no card required)')}</strong> {tr('— sprawdź na własnych recepturach, czy oszczędza Ci czas i pilnuje marży.', '— try it with your own recipes to see how much time you save and how it helps protect your margins.')}</p>
         <ul className="mt-8 mx-auto w-fit flex flex-col lg:flex-row gap-4 lg:gap-8 text-sm text-left">
-          {[tr('Zero zobowiązań na start','No commitment to get started'),tr('Twoje receptury są wyłącznie Twoje','Your recipes are yours alone'),tr('Działa od razu na telefonie i komputerze','Works right away on mobile and desktop')].map(item => <li key={item} className="flex gap-2"><Check size={18} className="text-accent shrink-0" />{item}</li>)}
+          {[tr('Zero zobowiązań na start','No commitment to get started'),tr('100% prywatności Twoich receptur','Your recipes are 100% private'),tr('Działa od razu na telefonie i komputerze (PWA)','Works right away on mobile and desktop (PWA)')].map(item => <li key={item} className="flex gap-2"><Check size={18} className="text-accent shrink-0" />{item}</li>)}
         </ul>
         {actions(true)}
       </section>
