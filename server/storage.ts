@@ -390,7 +390,7 @@ export class DatabaseStorage implements IStorage {
     const ownedChildren = await tx
       .select({ id: recipes.id })
       .from(recipes)
-      .where(and(inArray(recipes.id, childIds), eq(recipes.userId, userId), eq(recipes.isActive, true)));
+      .where(and(inArray(recipes.id, childIds), eq(recipes.userId, userId), eq(recipes.isActive, true))).for("share");
     if (ownedChildren.length !== childIds.length) {
       throw new Error("Subrecipe does not belong to user");
     }
@@ -459,7 +459,7 @@ export class DatabaseStorage implements IStorage {
     const graph = await db.query.recipes.findMany({
       where: inArray(recipes.id, sql`(
         WITH RECURSIVE parts(id) AS (
-          SELECT r.id FROM recipes r WHERE r.id = ${id} AND r.user_id = ${userId}
+          SELECT r.id FROM recipes r WHERE r.id = ${id} AND r.user_id = ${userId} AND r.is_active
           UNION
           SELECT child.id FROM parts
           JOIN recipe_subrecipes link ON link.parent_recipe_id = parts.id
@@ -475,7 +475,7 @@ export class DatabaseStorage implements IStorage {
 
   async getRecipe(id: string, userId: string): Promise<RecipeWithDetails | undefined> {
     const result = await db.query.recipes.findFirst({
-      where: and(eq(recipes.id, id), eq(recipes.userId, userId)),
+      where: and(eq(recipes.id, id), eq(recipes.userId, userId), eq(recipes.isActive, true)),
       with: {
         category: true,
         recipeIngredients: {
@@ -520,7 +520,7 @@ export class DatabaseStorage implements IStorage {
     if (recipe.isActive === false) updateData.publicShareToken = null;
     if (recipe.allergens !== undefined) updateData.allergens = recipe.allergens;
     if (recipe.instructions !== undefined) updateData.instructions = recipe.instructions;
-    const [updated] = await db.update(recipes).set(updateData).where(and(eq(recipes.id, id), eq(recipes.userId, userId))).returning();
+    const [updated] = await db.update(recipes).set(updateData).where(and(eq(recipes.id, id), eq(recipes.userId, userId), eq(recipes.isActive, true))).returning();
     return updated || undefined;
   }
 
@@ -578,7 +578,7 @@ export class DatabaseStorage implements IStorage {
   ): Promise<RecipeWithDetails | undefined> {
     const updatedId = await db.transaction(async tx => {
       const [existing] = await tx.select({ id: recipes.id }).from(recipes)
-        .where(and(eq(recipes.id, id), eq(recipes.userId, userId)));
+        .where(and(eq(recipes.id, id), eq(recipes.userId, userId), eq(recipes.isActive, true)));
       if (!existing) return undefined;
       if (recipe.categoryId !== undefined && recipe.categoryId !== null) {
         const [category] = await tx.select({ id: categories.id }).from(categories)
@@ -600,7 +600,7 @@ export class DatabaseStorage implements IStorage {
       if (recipe.allergens !== undefined) updateData.allergens = recipe.allergens;
       if (recipe.instructions !== undefined) updateData.instructions = recipe.instructions;
       const [updated] = await tx.update(recipes).set(updateData)
-        .where(and(eq(recipes.id, id), eq(recipes.userId, userId)))
+        .where(and(eq(recipes.id, id), eq(recipes.userId, userId), eq(recipes.isActive, true)))
         .returning({ id: recipes.id });
       if (!updated) throw new Error("Recipe no longer belongs to user");
       if (ingredientsList) {
@@ -656,6 +656,7 @@ export class DatabaseStorage implements IStorage {
       }
 
       if (source.recipeSubrecipes && source.recipeSubrecipes.length) {
+        await this.assertValidSubrecipes(tx, created.id, source.recipeSubrecipes, userId);
         await tx.insert(recipeSubrecipes).values(source.recipeSubrecipes.map(sr => ({
           parentRecipeId: created.id,
           childRecipeId: sr.childRecipeId,
@@ -672,7 +673,7 @@ export class DatabaseStorage implements IStorage {
 
   async getRecipeSubrecipes(recipeId: string, userId: string): Promise<RecipeSubrecipeWithChild[]> {
     const [recipe] = await db.select({ id: recipes.id }).from(recipes)
-      .where(and(eq(recipes.id, recipeId), eq(recipes.userId, userId)));
+      .where(and(eq(recipes.id, recipeId), eq(recipes.userId, userId), eq(recipes.isActive, true)));
     if (!recipe) return [];
     const results = await db.query.recipeSubrecipes.findMany({
       where: eq(recipeSubrecipes.parentRecipeId, recipeId),
@@ -738,7 +739,7 @@ export class DatabaseStorage implements IStorage {
         })
         .from(recipeSubrecipes)
         .innerJoin(recipes, eq(recipeSubrecipes.parentRecipeId, recipes.id))
-        .where(and(eq(recipeSubrecipes.id, id), eq(recipes.userId, userId)));
+        .where(and(eq(recipeSubrecipes.id, id), eq(recipes.userId, userId), eq(recipes.isActive, true)));
       if (!existing) return undefined;
 
       const nextChildId = subrecipe.childRecipeId ?? existing.childRecipeId;
@@ -770,15 +771,27 @@ export class DatabaseStorage implements IStorage {
       .select({ id: recipeSubrecipes.id })
       .from(recipeSubrecipes)
       .innerJoin(recipes, eq(recipeSubrecipes.parentRecipeId, recipes.id))
-      .where(and(eq(recipeSubrecipes.id, id), eq(recipes.userId, userId)));
+      .where(and(eq(recipeSubrecipes.id, id), eq(recipes.userId, userId), eq(recipes.isActive, true)));
     if (!existing) return false;
     const result = await db.delete(recipeSubrecipes).where(eq(recipeSubrecipes.id, id));
     return (result.rowCount ?? 0) > 0;
   }
 
   async deleteRecipe(id: string, userId: string): Promise<boolean> {
-    const [updated] = await db.update(recipes).set({ isActive: false, publicShareToken: null }).where(and(eq(recipes.id, id), eq(recipes.userId, userId))).returning();
-    return !!updated;
+    return db.transaction(async tx => {
+      const [owned] = await tx.select({id:recipes.id}).from(recipes)
+        .where(and(eq(recipes.id,id),eq(recipes.userId,userId),eq(recipes.isActive,true))).for("update");
+      if (!owned) return false;
+      // Protect plans (including archives) and parents still eligible for restoration.
+      const [plan] = await tx.select({id:productionPlanRecipes.id}).from(productionPlanRecipes)
+        .where(eq(productionPlanRecipes.recipeId,id)).limit(1);
+      const [parent] = await tx.select({id:recipes.id}).from(recipeSubrecipes)
+        .innerJoin(recipes,eq(recipeSubrecipes.parentRecipeId,recipes.id))
+        .where(and(eq(recipeSubrecipes.childRecipeId,id),sql`(${recipes.isActive} OR ${recipes.deletedAt} > now() - interval '720 hours')`)).limit(1);
+      if (plan || parent) throw new Error(plan ? "PLAN_IN_USE" : "SUBRECIPE_IN_USE");
+      await tx.update(recipes).set({isActive:false,deletedAt:sql`now()`,publicShareToken:null}).where(eq(recipes.id,id));
+      return true;
+    });
   }
 
   async transferRecipes(sourceUserId: string, targetUserId: string): Promise<{ imported: number; skipped: number; total: number }> {
@@ -948,7 +961,7 @@ export class DatabaseStorage implements IStorage {
 
   async getRecipeIngredients(recipeId: string, userId: string): Promise<(RecipeIngredient & { ingredient: Ingredient })[]> {
     const [recipe] = await db.select({ id: recipes.id }).from(recipes)
-      .where(and(eq(recipes.id, recipeId), eq(recipes.userId, userId)));
+      .where(and(eq(recipes.id, recipeId), eq(recipes.userId, userId), eq(recipes.isActive, true)));
     if (!recipe) return [];
     const results = await db.query.recipeIngredients.findMany({
       where: eq(recipeIngredients.recipeId, recipeId),
@@ -962,7 +975,7 @@ export class DatabaseStorage implements IStorage {
 
   async addRecipeIngredient(recipeIngredient: InsertRecipeIngredient, userId: string): Promise<RecipeIngredient> {
     return db.transaction(async tx => {
-      const [recipe] = await tx.select({ id: recipes.id }).from(recipes).where(and(eq(recipes.id, recipeIngredient.recipeId), eq(recipes.userId, userId)));
+      const [recipe] = await tx.select({ id: recipes.id }).from(recipes).where(and(eq(recipes.id, recipeIngredient.recipeId), eq(recipes.userId, userId), eq(recipes.isActive, true)));
       const [ingredient] = await tx.select({ id: ingredients.id }).from(ingredients).where(and(eq(ingredients.id, recipeIngredient.ingredientId), eq(ingredients.userId, userId)));
       if (!recipe || !ingredient) throw new Error("Recipe does not belong to user or ingredient was not found");
       const [created] = await tx.insert(recipeIngredients).values(recipeIngredient).returning();
@@ -973,10 +986,10 @@ export class DatabaseStorage implements IStorage {
   async updateRecipeIngredient(id: string, recipeIngredient: Partial<InsertRecipeIngredient>, userId: string): Promise<RecipeIngredient | undefined> {
     return db.transaction(async tx => {
       const [existing] = await tx.select({ id: recipeIngredients.id, recipeId: recipeIngredients.recipeId }).from(recipeIngredients)
-        .innerJoin(recipes, eq(recipeIngredients.recipeId, recipes.id)).where(and(eq(recipeIngredients.id, id), eq(recipes.userId, userId)));
+        .innerJoin(recipes, eq(recipeIngredients.recipeId, recipes.id)).where(and(eq(recipeIngredients.id, id), eq(recipes.userId, userId), eq(recipes.isActive, true)));
       if (!existing) return undefined;
       const targetRecipeId = recipeIngredient.recipeId ?? existing.recipeId;
-      const [recipe] = await tx.select({ id: recipes.id }).from(recipes).where(and(eq(recipes.id, targetRecipeId), eq(recipes.userId, userId)));
+      const [recipe] = await tx.select({ id: recipes.id }).from(recipes).where(and(eq(recipes.id, targetRecipeId), eq(recipes.userId, userId), eq(recipes.isActive, true)));
       if (!recipe) throw new Error("Recipe does not belong to user");
       if (recipeIngredient.ingredientId) {
         const [ingredient] = await tx.select({ id: ingredients.id }).from(ingredients).where(and(eq(ingredients.id, recipeIngredient.ingredientId), eq(ingredients.userId, userId)));
@@ -988,13 +1001,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteRecipeIngredient(id: string, userId: string): Promise<boolean> {
-    const result = await db.delete(recipeIngredients).where(and(eq(recipeIngredients.id, id), sql`EXISTS (SELECT 1 FROM recipes WHERE recipes.id = ${recipeIngredients.recipeId} AND recipes.user_id = ${userId})`));
+    const result = await db.delete(recipeIngredients).where(and(eq(recipeIngredients.id, id), sql`EXISTS (SELECT 1 FROM recipes WHERE recipes.id = ${recipeIngredients.recipeId} AND recipes.user_id = ${userId} AND recipes.is_active)`));
     return (result.rowCount ?? 0) > 0;
   }
 
   async replaceRecipeIngredients(recipeId: string, ingredientsList: InsertRecipeIngredient[], userId: string): Promise<RecipeIngredient[]> {
     return await db.transaction(async (tx) => {
-      const [recipe] = await tx.select({ id: recipes.id }).from(recipes).where(and(eq(recipes.id, recipeId), eq(recipes.userId, userId)));
+      const [recipe] = await tx.select({ id: recipes.id }).from(recipes).where(and(eq(recipes.id, recipeId), eq(recipes.userId, userId), eq(recipes.isActive, true)));
       if (!recipe) throw new Error("Recipe does not belong to user");
       for (const item of ingredientsList) {
         const [ingredient] = await tx.select({ id: ingredients.id }).from(ingredients).where(and(eq(ingredients.id, item.ingredientId), eq(ingredients.userId, userId)));
@@ -1145,7 +1158,7 @@ export class DatabaseStorage implements IStorage {
   async addProductionPlanRecipe(planRecipe: InsertProductionPlanRecipe, userId: string): Promise<ProductionPlanRecipe> {
     return db.transaction(async tx => {
     const [plan] = await tx.select({ id: productionPlans.id }).from(productionPlans).where(and(eq(productionPlans.id, planRecipe.planId), eq(productionPlans.userId, userId)));
-    const [recipe] = await tx.select({ id: recipes.id }).from(recipes).where(and(eq(recipes.id, planRecipe.recipeId), eq(recipes.userId, userId)));
+    const [recipe] = await tx.select({ id: recipes.id }).from(recipes).where(and(eq(recipes.id, planRecipe.recipeId), eq(recipes.userId, userId), eq(recipes.isActive, true))).for("share");
     if (!plan || !recipe) throw new Error("Plan or recipe does not belong to user");
     const [newPlanRecipe] = await tx.insert(productionPlanRecipes).values({
       ...planRecipe,
@@ -1166,7 +1179,7 @@ export class DatabaseStorage implements IStorage {
       const targetPlan = planRecipe.planId ?? existing.planId;
       const [plan] = await tx.select({ id: productionPlans.id }).from(productionPlans).where(and(eq(productionPlans.id, targetPlan), eq(productionPlans.userId, userId)));
       if (!plan) throw new Error("Plan does not belong to user");
-      if (planRecipe.recipeId) { const [recipe] = await tx.select({ id: recipes.id }).from(recipes).where(and(eq(recipes.id, planRecipe.recipeId), eq(recipes.userId, userId))); if (!recipe) throw new Error("Recipe does not belong to user"); }
+      if (planRecipe.recipeId) { const [recipe] = await tx.select({ id: recipes.id }).from(recipes).where(and(eq(recipes.id, planRecipe.recipeId), eq(recipes.userId, userId), eq(recipes.isActive, true))).for("share"); if (!recipe) throw new Error("Recipe does not belong to user"); }
       const [updated] = await tx.update(productionPlanRecipes).set(updateData).where(eq(productionPlanRecipes.id, id)).returning();
       return updated || undefined;
     });

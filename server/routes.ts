@@ -1,3 +1,4 @@
+import { registerRecipeProtection } from "./recipe-protection";
 import { registerDemo } from "./demo";
 import { subscriptionStatuses } from "@shared/subscription";
 import { registerRecipeSharing } from "./recipe-sharing";
@@ -55,6 +56,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   registerIngredientMergeRoutes(app);
   registerRecipeSharing(app);
+  registerRecipeProtection(app);
 
   // ==================== AUTH ROUTES ====================
   const registrationLimit = createRateLimiter({
@@ -555,7 +557,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.session.userId!;
       const { recipeIngredients, recipeSubrecipes, ...recipeData } = req.body;
-      const recipe = insertRecipeSchema.parse(recipeData);
+      const recipe = insertRecipeSchema.omit({isActive:true}).parse(recipeData);
       const validatedIngredients = recipeIngredients === undefined
         ? []
         : z.array(z.record(z.unknown())).parse(recipeIngredients).map(ri =>
@@ -592,7 +594,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { id } = req.params;
       const { recipeIngredients, recipeSubrecipes, ...recipeData } = req.body;
-      const recipe = insertRecipeSchema.partial().parse(recipeData);
+      const recipe = insertRecipeSchema.omit({isActive:true}).partial().parse(recipeData);
       const validatedIngredients = recipeIngredients === undefined ? undefined :
         z.array(z.record(z.unknown())).parse(recipeIngredients).map(ri =>
           insertRecipeIngredientSchema.parse({ ...ri, recipeId: id })
@@ -706,6 +708,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!deleted) return res.status(404).json({ message: "Recipe not found" });
       res.status(204).send();
     } catch (error) {
+      if (error instanceof Error && ["PLAN_IN_USE", "SUBRECIPE_IN_USE"].includes(error.message)) return res.status(409).json({ code: error.message });
       res.status(500).json({ message: "Failed to delete recipe" });
     }
   });

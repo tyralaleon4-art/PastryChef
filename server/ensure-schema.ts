@@ -63,6 +63,21 @@ export async function ensureRuntimeSchema(): Promise<void> {
         "unit" text NOT NULL DEFAULT 'g'
       );
     `);
+    // Only Render's external database needs this compatibility step. Managed
+    // databases receive the Drizzle schema separately.
+    const host = new URL(connectionString).hostname;
+    if (host.endsWith(".render.com") || (process.env.RENDER === "true" && host.startsWith("dpg-"))) {
+      await migrationPool.query(`
+        ALTER TABLE recipes ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
+        CREATE TABLE IF NOT EXISTS recipe_drafts (
+          user_id varchar NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          draft_key text NOT NULL,
+          content jsonb NOT NULL,
+          updated_at timestamptz NOT NULL DEFAULT now(),
+          PRIMARY KEY (user_id, draft_key)
+        );
+      `);
+    }
     await migrationPool.query(`
       ALTER TABLE "recipes" ADD COLUMN IF NOT EXISTS "public_share_token" text;
       CREATE UNIQUE INDEX IF NOT EXISTS "idx_recipes_public_share_token" ON "recipes" ("public_share_token");

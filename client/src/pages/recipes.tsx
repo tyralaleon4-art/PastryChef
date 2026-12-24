@@ -1,3 +1,4 @@
+import { RecipeTrash } from "@/components/recipe-recovery";
 import { PhotoImport } from "@/components/photo-import";
 import RecipeShare from "@/components/recipe-share";
 import { IngredientFilter } from "@/components/ingredient-filter";
@@ -314,10 +315,12 @@ export default function Recipes() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/recipes"] });
       queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
+      queryClient.invalidateQueries({queryKey:["/api/recipe-data/trash"]});
       toast({ title: t("recipes.deleted") });
     },
-    onError: () => {
-      toast({ title: t("common.error"), description: t("recipes.deleteFailed"), variant: "destructive" });
+    onError: (error: Error) => {
+      const reason = error.message.includes("PLAN_IN_USE") ? (isPl ? "Przepis jest używany w planie produkcji, także archiwalnym." : "A production plan (possibly archived) uses this recipe.") : error.message.includes("SUBRECIPE_IN_USE") ? (isPl ? "To półprodukt innego przepisu. Sprawdź też kosz." : "Another recipe uses this part. Check the trash too.") : t("recipes.deleteFailed");
+      toast({ title: t("common.error"), description: reason, variant: "destructive" });
     },
   });
 
@@ -372,6 +375,7 @@ export default function Recipes() {
                   </Button>
                 }
               />
+              <RecipeTrash />
             </div>
           }
         />

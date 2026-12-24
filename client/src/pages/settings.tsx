@@ -1,3 +1,4 @@
+import { RecipeExport } from "@/components/recipe-recovery";
 import { PasswordInput } from "@/components/password-input";
 import { InstallAppDialog } from "@/components/install-app-dialog";
 import { useState } from "react";
@@ -231,6 +232,7 @@ export default function Settings() {
             </CardContent>
           </Card>
 
+          <RecipeExport />
           {/* App info */}
           <Card>
             <CardHeader>

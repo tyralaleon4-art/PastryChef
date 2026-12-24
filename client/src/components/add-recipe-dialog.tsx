@@ -1,3 +1,4 @@
+import { useRecipeDraft } from "@/hooks/use-recipe-draft";
 import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -75,6 +76,7 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
 
   // Initialize form with recipe data when editing
   useEffect(() => {
+    if (!open) return;
     if (recipe && mode === "edit") {
       setName(recipe.name);
       setDescription(recipe.description || "");
@@ -101,7 +103,15 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
     } else if (mode === "add") {
       resetForm();
     }
-  }, [recipe, mode]);
+  }, [open, recipe?.id, mode]);
+
+  const draft = useRecipeDraft(open, recipe?.id || "new", {
+    name,description,categoryId,totalYieldGrams,isVegan,isGlutenFree,isLactoseFree,instructions,recipeIngredients,recipeSubrecipes,
+  }, d => {
+    setName(d.name); setDescription(d.description); setCategoryId(d.categoryId);
+    setTotalYieldGrams(d.totalYieldGrams); setIsVegan(d.isVegan); setIsGlutenFree(d.isGlutenFree); setIsLactoseFree(d.isLactoseFree);
+    setInstructions(d.instructions); setRecipeIngredients(d.recipeIngredients); setRecipeSubrecipes(d.recipeSubrecipes);
+  }, isPl);
 
   // Calculate total cost, weight, percentages and detect allergens from ingredients + subrecipes
   const {
@@ -285,7 +295,8 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
         return response.json();
       }
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      await draft.discard();
       queryClient.invalidateQueries({ queryKey: ["/api/recipes"] });
       queryClient.invalidateQueries({ queryKey: ["/api/stats"] });
       queryClient.invalidateQueries({ queryKey: ["/api/production-plans"] });
@@ -395,7 +406,7 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
     <ResponsiveDialog
       open={open}
       onOpenChange={value => {
-        if (savingPhoto) return;
+        if (savingPhoto || createRecipe.isPending) return;
         setOpen(value);
         if (!value) setFromPhoto(false);
       }}
@@ -411,13 +422,13 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
       )}
       footer={!fromPhoto && (
         <div className="flex justify-end space-x-2">
-          <Button type="button" variant="outline" onClick={() => setOpen(false)} data-testid="button-cancel">
-            {t("common.cancel")}
+          <Button type="button" variant="outline" disabled={createRecipe.isPending} onClick={() => setOpen(false)} data-testid="button-cancel">
+            {draft.hasDraft ? (isPl ? "Zamknij" : "Close") : t("common.cancel")}
           </Button>
           <Button
             type="submit"
             form="recipe-form"
-            disabled={createRecipe.isPending || !name.trim() || !hasValidComposition}
+            disabled={draft.loading || createRecipe.isPending || !name.trim() || !hasValidComposition}
             data-testid="button-save-recipe"
           >
             {createRecipe.isPending
@@ -434,11 +445,18 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
           if (saved) setOpen(false);
         }} />
       ) : <>
+      {draft.message && <div className="mb-3 flex items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-xs">
+        <span role="status">{draft.message}</span>
+        {draft.hasDraft && <Button type="button" size="sm" variant="ghost" className="text-destructive" disabled={createRecipe.isPending} onClick={async()=>{
+          if (window.confirm(isPl ? "Odrzucić niezapisane zmiany w szkicu?" : "Discard unsaved draft changes?") && await draft.discard()) setOpen(false);
+        }}>{isPl ? "Odrzuć szkic" : "Discard draft"}</Button>}
+      </div>}
       {mode === "add" && (
         <Button type="button" variant="outline" className="mb-5 min-h-12 w-full border-secondary/50 bg-muted text-primary" data-testid="new-recipe-from-photo" disabled={createRecipe.isPending} onClick={() => setFromPhoto(true)}>
           <Camera className="text-secondary" />{isPl ? "Wczytaj przepis ze zdjęcia" : "Import recipe from photo"}
         </Button>
       )}
+      <fieldset className="min-w-0" disabled={draft.loading || createRecipe.isPending}>
       <form id="recipe-form" onSubmit={handleSubmit} className="space-y-6">
         {/* Basic Information */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -803,6 +821,7 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
           </div>
         )}
       </form>
+      </fieldset>
       </>}
     </ResponsiveDialog>
   );

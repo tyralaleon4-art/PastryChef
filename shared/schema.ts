@@ -1,6 +1,6 @@
 import { subscriptionStatuses } from "./subscription";
 import { sql, relations } from "drizzle-orm";
-import { pgTable, text, varchar, integer, decimal, timestamp, json, jsonb, boolean, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, primaryKey, text, varchar, integer, decimal, timestamp, json, jsonb, boolean, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -87,6 +87,7 @@ export const recipes = pgTable("recipes", {
   isVegan: boolean("is_vegan").default(false),
   isGlutenFree: boolean("is_gluten_free").default(false),
   isLactoseFree: boolean("is_lactose_free").default(false),
+  deletedAt: timestamp("deleted_at", {withTimezone:true}),
   publicShareToken: text("public_share_token"),
   isActive: boolean("is_active").default(true),
   // Recipe scaling metadata
@@ -98,6 +99,13 @@ export const recipes = pgTable("recipes", {
   index("idx_recipes_user_id").on(table.userId),
   index("idx_recipes_category_id").on(table.categoryId),
 ]);
+
+export const recipeDrafts = pgTable("recipe_drafts", {
+  userId: varchar("user_id").notNull().references(()=>users.id,{onDelete:"cascade"}),
+  draftKey: text("draft_key").notNull(),
+  content: jsonb("content").notNull(),
+  updatedAt: timestamp("updated_at", {withTimezone:true}).notNull().defaultNow(),
+}, table=>[primaryKey({columns:[table.userId, table.draftKey]})]);
 
 export const recipeIngredients = pgTable("recipe_ingredients", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -318,6 +326,7 @@ export const insertRecipeSchema = createInsertSchema(recipes, {
   id: true,
   createdAt: true,
   publicShareToken: true,
+  deletedAt: true,
   updatedAt: true,
   userId: true,
 });

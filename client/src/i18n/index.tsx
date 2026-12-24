@@ -150,22 +150,22 @@ const resources = { pl, en };
 pl["recipes.title"] = "Przepisy"; pl["recipes.subtitle"] = "Zarządzaj i organizuj przepisy"; pl["recipes.new"] = "Nowy przepis";
 pl["recipes.search"] = "Szukaj po nazwie przepisu lub składniku..."; pl["recipes.allCategories"] = "Wszystkie kategorie"; pl["recipes.none"] = "Brak przepisów";
 pl["recipes.adjustFilters"] = "Spróbuj zmienić wyszukiwanie lub filtr"; pl["recipes.addFirst"] = "Zacznij od dodania pierwszego przepisu"; pl["recipes.add"] = "Dodaj przepis";
-pl["recipes.deleted"] = "Przepis usunięty"; pl["recipes.deleteFailed"] = "Nie udało się usunąć przepisu."; pl["recipes.category"] = "Kategoria";
+pl["recipes.deleted"] = "Przeniesiono do kosza"; pl["recipes.deleteFailed"] = "Nie udało się usunąć przepisu."; pl["recipes.category"] = "Kategoria";
 pl["recipes.ingredients"] = "Składniki"; pl["recipes.actions"] = "Akcje"; pl["recipes.preview"] = "Podgląd"; pl["recipes.delete"] = "Usuń";
-pl["recipes.cancel"] = "Anuluj"; pl["recipes.deleteTitle"] = "Usuń przepis"; pl["recipes.scale"] = "Skaluj przepis"; pl["recipes.edit"] = "Edytuj przepis";
+pl["recipes.cancel"] = "Anuluj"; pl["recipes.deleteTitle"] = "Przenieś do kosza"; pl["recipes.scale"] = "Skaluj przepis"; pl["recipes.edit"] = "Edytuj przepis";
 en["recipes.title"] = "Recipes"; en["recipes.subtitle"] = "Manage and organize recipes"; en["recipes.new"] = "New recipe";
 en["recipes.search"] = "Search by recipe name or ingredient..."; en["recipes.allCategories"] = "All categories"; en["recipes.none"] = "No recipes";
 en["recipes.adjustFilters"] = "Try changing the search or filter"; en["recipes.addFirst"] = "Start by adding your first recipe"; en["recipes.add"] = "Add recipe";
-en["recipes.deleted"] = "Recipe deleted"; en["recipes.deleteFailed"] = "Could not delete recipe."; en["recipes.category"] = "Category";
+en["recipes.deleted"] = "Moved to trash"; en["recipes.deleteFailed"] = "Could not delete recipe."; en["recipes.category"] = "Category";
 en["recipes.ingredients"] = "Ingredients"; en["recipes.actions"] = "Actions"; en["recipes.preview"] = "Preview"; en["recipes.delete"] = "Delete";
-en["recipes.cancel"] = "Cancel"; en["recipes.deleteTitle"] = "Delete recipe"; en["recipes.scale"] = "Scale recipe"; en["recipes.edit"] = "Edit recipe";
+en["recipes.cancel"] = "Cancel"; en["recipes.deleteTitle"] = "Move to trash"; en["recipes.scale"] = "Scale recipe"; en["recipes.edit"] = "Edit recipe";
 Object.assign(pl, {
   "recipes.filteredCount": ({ filtered, total }) => `${filtered} z ${total}`,
   "recipes.totalCost": "Koszt całkowity", "recipes.costPerKg": "Koszt / kg", "recipes.totalWeight": "Waga łączna",
   "recipes.instructions": "Sposób wykonania", "recipes.nutritionPer100g": "Wartości odżywcze (na 100g)",
   "recipes.calories": "Kcal", "recipes.protein": "Białko", "recipes.fat": "Tłuszcze", "recipes.carbs": "Węgl.",
   "recipes.glutenFreeShort": "Bez gl.", "recipes.lactoseFreeShort": "Bez lak.", "recipes.diet": "Dieta",
-  "recipes.ingredientsShort": "skł.", "recipes.deleteDescription": ({ name }) => `Usunąć „${name}”? Tej operacji nie można cofnąć.`
+  "recipes.ingredientsShort": "skł.", "recipes.deleteDescription": ({ name }) => `Przenieść „${name}” do kosza? Przepis możesz przywrócić przez 30 dni. Link publiczny zostanie wyłączony.`
 } satisfies Record<string, TranslationValue>);
 Object.assign(en, {
   "recipes.filteredCount": ({ filtered, total }) => `${filtered} of ${total}`,
@@ -173,7 +173,7 @@ Object.assign(en, {
   "recipes.instructions": "Instructions", "recipes.nutritionPer100g": "Nutrition facts (per 100g)",
   "recipes.calories": "Kcal", "recipes.protein": "Protein", "recipes.fat": "Fat", "recipes.carbs": "Carbs",
   "recipes.glutenFreeShort": "Gluten-free", "recipes.lactoseFreeShort": "Lactose-free", "recipes.diet": "Diet",
-  "recipes.ingredientsShort": "ing.", "recipes.deleteDescription": ({ name }) => `Delete “${name}”? This action cannot be undone.`
+  "recipes.ingredientsShort": "ing.", "recipes.deleteDescription": ({ name }) => `Move “${name}” to trash? Restore it within 30 days. The public link will stop working.`
 } satisfies Record<string, TranslationValue>);
 Object.assign(pl, {
   "settings.currentPasswordInvalid": "Aktualne hasło jest nieprawidłowe", "settings.newPasswordPlaceholder": "Min. 6 znaków", "settings.repeatNewPassword": "Wpisz nowe hasło ponownie",
