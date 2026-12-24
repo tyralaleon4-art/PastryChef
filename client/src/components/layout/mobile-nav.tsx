@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 
 export default function MobileNav() {
-  const [location] = useLocation();
+  const [location, navigate] = useLocation();
   const [open, setOpen] = useState(false);
   const { user, isAdmin, logout } = useAuth();
   const { t } = useI18n();
@@ -46,7 +46,7 @@ export default function MobileNav() {
           <span className="sr-only">{t("nav.dashboard")}</span>
         </Button>
       </SheetTrigger>
-      <SheetContent side="left" className="w-72 p-0 flex flex-col bg-sidebar border-sidebar-border" data-testid="mobile-nav">
+      <SheetContent side="left" className="z-[60] h-[100dvh] w-72 p-0 flex flex-col bg-sidebar border-sidebar-border" data-testid="mobile-nav">
         <SheetTitle className="sr-only">{BRANDING.productName}</SheetTitle>
         <SheetDescription className="sr-only">{t("nav.dashboard")}</SheetDescription>
         <div className="p-5 border-b border-sidebar-border flex-shrink-0">
@@ -104,7 +104,7 @@ export default function MobileNav() {
         </nav>
 
         {user && (
-          <div className="p-3 border-t border-sidebar-border flex-shrink-0">
+          <div className="p-3 pb-[calc(1rem+env(safe-area-inset-bottom))] border-t border-sidebar-border flex-shrink-0">
             <InstallAppDialog placement="menu" />
             <SheetClose asChild>
               <Link href="/settings">
@@ -128,8 +128,12 @@ export default function MobileNav() {
             <Button
               variant="ghost"
               size="sm"
-              className="w-full justify-start text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent text-sm"
-              onClick={() => { logout(); setOpen(false); }}
+              className="w-full min-h-[44px] justify-start bg-sidebar-primary text-sidebar-primary-foreground hover:bg-sidebar-primary/90 font-semibold"
+              onClick={async () => {
+                await logout();
+                setOpen(false);
+                navigate("/", { replace: true });
+              }}
             >
               <LogOut size={15} className="mr-2" />
               {t("auth.logout")}

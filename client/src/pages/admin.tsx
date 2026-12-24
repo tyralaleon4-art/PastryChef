@@ -1,3 +1,4 @@
+import { PasswordInput } from "@/components/password-input";
 import { addDays, addYears, endOfDay, format, parseISO } from "date-fns";
 import { accessExpired, type SubscriptionStatus } from "@shared/subscription";
 import type { User as AdminUser } from "@/hooks/use-auth";
@@ -133,8 +134,7 @@ function UserFormDialog({ user, onClose }: { user?: AdminUser; onClose: () => vo
       </div>
       <div className="space-y-2">
         <Label>{user ? t("admin.newPassword") : `${t("admin.password")} *`}</Label>
-        <Input
-          type="password"
+        <PasswordInput
           placeholder={t("admin.passwordPlaceholder")}
           value={form.password}
           onChange={e => setForm(f => ({ ...f, password: e.target.value }))}

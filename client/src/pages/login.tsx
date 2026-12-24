@@ -1,3 +1,4 @@
+import { PasswordInput } from "@/components/password-input";
 import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -7,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2 } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import { useI18n } from "@/i18n";
 import { BRANDING } from "@/config/branding";
 
@@ -27,8 +28,13 @@ export default function Login() {
   const [error, setError] = useState("");
   const [loginForm, setLoginForm] = useState({ username: "", password: "" });
 
+  const [confirmation, setConfirmation] = useState("");
+  const mismatch = confirmation !== "" && confirmation !== loginForm.password;
+  const confirmed = loginForm.password.length >= 6 && confirmation === loginForm.password;
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (signup && !confirmed) return;
     setError("");
     setIsLoading(true);
     try {
@@ -80,6 +86,7 @@ export default function Login() {
             <Tabs value={mode} onValueChange={value => {
               setError("");
               setLoginForm({ username: "", password: "" });
+              setConfirmation("");
               setEmail("");
               setDisplayName("");
               setLocation(value === "register" ? "/login?mode=register" : "/login");
@@ -124,9 +131,8 @@ export default function Login() {
                   </div>}
                   <div className="space-y-1.5">
                     <Label htmlFor="login-password" className="text-foreground/80 font-medium">{t("login.password")}</Label>
-                    <Input
+                    <PasswordInput
                       id="login-password"
-                      type="password"
                       placeholder={signup ? t("login.minPassword") : t("login.enterPassword")}
                       minLength={signup ? 6 : undefined}
                       style={{ fontSize: '16px' }}
@@ -136,11 +142,22 @@ export default function Login() {
                       autoComplete={signup ? "new-password" : "current-password"}
                     />
                   </div>
+                  {signup && <div className="space-y-1.5">
+                    <Label htmlFor="confirm-password">{pl ? "Powtórz hasło" : "Confirm password"}</Label>
+                    <PasswordInput id="confirm-password" autoComplete="new-password" required minLength={6}
+                      placeholder={pl ? "Wpisz hasło ponownie" : "Enter your password again"}
+                      value={confirmation} onChange={e => setConfirmation(e.target.value)}
+                      aria-invalid={mismatch} aria-describedby="password-feedback" />
+                    <div id="password-feedback" aria-live="polite" className="text-sm">
+                      {mismatch && <p className="text-destructive">{pl ? "Hasła nie są takie same" : "Passwords do not match"}</p>}
+                      {confirmed && <p className="flex items-center gap-1 text-[hsl(var(--success))]"><Check size={16} />{pl ? "Hasła są zgodne" : "Passwords match"}</p>}
+                    </div>
+                  </div>}
                   {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                   <Button
                     type="submit"
                     className="w-full h-12 text-base font-semibold mt-2"
-                    disabled={isLoading}
+                    disabled={isLoading || (signup && !confirmed)}
                   >
                     {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" />{t(signup ? "login.creatingAccount" : "login.loggingIn")}</> : t(signup ? "login.createAccount" : "login.signIn")}
                   </Button>

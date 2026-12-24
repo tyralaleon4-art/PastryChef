@@ -1,3 +1,4 @@
+import { PasswordInput } from "@/components/password-input";
 import { InstallAppDialog } from "@/components/install-app-dialog";
 import { useState } from "react";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
@@ -13,12 +14,12 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
-import { User, Lock, ChefHat, Loader2, Save, Shield } from "lucide-react";
+import { User, Lock, ChefHat, Loader2, Save, Shield, LogOut } from "lucide-react";
 import { useI18n, Language } from "@/i18n";
 import { BRANDING } from "@/config/branding";
 
 export default function Settings() {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, logout } = useAuth();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { t } = useI18n();
@@ -101,7 +102,7 @@ export default function Settings() {
   return (
     <div className="flex h-screen overflow-hidden">
       <Sidebar />
-      <main className="flex-1 overflow-y-auto pb-16 md:pb-0">
+      <main className="flex-1 overflow-y-auto pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0">
         <Header
           title={t("settings.title")}
           subtitle={t("settings.subtitle")}
@@ -192,9 +193,8 @@ export default function Settings() {
             <CardContent>
               <form onSubmit={handlePasswordSave} className="space-y-4">
                 <div className="space-y-2">
-                  <Label>{t("settings.currentPassword")}</Label>
-                  <Input
-                    type="password"
+                  <Label htmlFor="currentPassword">{t("settings.currentPassword")}</Label>
+                  <PasswordInput id="currentPassword"
                     placeholder={t("settings.enterCurrentPassword")}
                     autoComplete="current-password"
                     value={passwordForm.currentPassword}
@@ -204,9 +204,8 @@ export default function Settings() {
                 </div>
                 <Separator />
                 <div className="space-y-2">
-                  <Label>{t("settings.newPassword")}</Label>
-                  <Input
-                    type="password"
+                  <Label htmlFor="newPassword">{t("settings.newPassword")}</Label>
+                  <PasswordInput id="newPassword"
                     placeholder={t("settings.newPasswordPlaceholder")}
                     autoComplete="new-password"
                     value={passwordForm.newPassword}
@@ -216,9 +215,8 @@ export default function Settings() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label>{t("settings.repeatPassword")}</Label>
-                  <Input
-                    type="password"
+                  <Label htmlFor="repeatPassword">{t("settings.repeatPassword")}</Label>
+                  <PasswordInput id="repeatPassword"
                     placeholder={t("settings.repeatNewPassword")}
                     autoComplete="new-password"
                     value={passwordForm.confirmPassword}
@@ -255,6 +253,9 @@ export default function Settings() {
             </CardContent>
           </Card>
 
+          <Button variant="outline" className="w-full min-h-[44px]" onClick={logout}>
+            <LogOut />{user?.language === "en" ? "Sign out of your account" : "Wyloguj się z konta"}
+          </Button>
         </div>
       </main>
     </div>

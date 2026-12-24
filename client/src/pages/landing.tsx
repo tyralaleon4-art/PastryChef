@@ -1,3 +1,4 @@
+import { CakePreview } from "@/components/cake-preview";
 import { InstallAppDialog } from "@/components/install-app-dialog";
 import { useEffect, useState } from 'react';
 import { Link } from 'wouter';
@@ -14,12 +15,8 @@ const heading = 'text-center text-[30px] md:text-[40px] leading-tight font-bold 
 
 function Film({ pl }: { pl: boolean }) {
   return <Dialog>
-    <DialogTrigger className="group relative block w-full aspect-[1.35] lg:aspect-[1.14] rounded-[24px] overflow-hidden bg-[#2B1B17] text-white focus-visible:ring-4 ring-accent">
-      <img src="/pastry-cake.webp" alt="" className="absolute inset-0 size-full object-cover motion-safe:transition-transform duration-700 group-hover:scale-[1.035]" />
-      <span className="absolute inset-x-0 bottom-0 flex items-center gap-3.5 p-5 sm:p-8 pt-20 sm:pt-24 bg-gradient-to-t from-black/75 to-transparent text-left">
-        <span className="grid place-items-center size-12 sm:size-14 bg-[#F7F3EE] rounded-full text-primary group-hover:bg-white"><Play size={20} className="ml-1" fill="currentColor" /></span>
-        <span className="font-semibold text-sm sm:text-base">{pl ? 'Zobacz film' : 'Watch video'}<span className="block mt-0.5 font-mono text-xs text-white/80">00:10</span></span>
-      </span>
+    <DialogTrigger className="absolute z-10 top-3 right-3 flex items-center gap-2 rounded-full bg-black/65 hover:bg-black/85 text-white text-xs font-medium px-4 py-3">
+      <Play size={13} fill="currentColor" />{pl ? 'Zobacz film' : 'Watch video'}
     </DialogTrigger>
     <DialogContent className="max-w-4xl w-[94vw] bg-[#2B1B17] text-white border-none p-0 overflow-hidden rounded-xl" aria-describedby={undefined}>
       <DialogTitle className="sr-only">Pastry Pro — Food Cost</DialogTitle>
@@ -129,7 +126,7 @@ export default function Landing() {
           {actions()}
           <p className="flex gap-2 items-center mt-4 text-[13px] text-muted-foreground"><Check size={16} className="text-accent" />{tr('30 dni za darmo, bez podawania karty','30 days free, no card required')}</p>
         </div>
-        <Film pl={pl} />
+        <CakePreview film={<Film pl={pl} />} />
       </section>
       <section id="features" className="bg-[#fffdfa] border-y border-[#E6DDD2] py-14 lg:py-[72px]">
         <div className={width}>

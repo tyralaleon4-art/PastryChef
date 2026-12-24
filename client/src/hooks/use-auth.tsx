@@ -1,7 +1,30 @@
 import type { SubscriptionStatus } from "@shared/subscription";
 import { createContext, useContext, useState, useCallback, ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
+import { toast } from "@/hooks/use-toast";
+import { apiRequest, getQueryFn } from "@/lib/queryClient";
+
+// Do not restore a session after an offline sign-out. Retry before the next auth request.
+const pendingKey = "pastry-logout-pending";
+let pending = false;
+let closing: Promise<void> | undefined;
+function markPending(value: boolean) {
+  pending = value;
+  try {
+    if (value) localStorage.setItem(pendingKey, "1");
+    else localStorage.removeItem(pendingKey);
+  } catch { /* In-memory state still protects this tab. */ }
+}
+async function finishLogout() {
+  if (closing) return closing;
+  if (!pending) {
+    try { if (!localStorage.getItem(pendingKey)) return; } catch { return; }
+  }
+  closing = apiRequest("POST", "/api/auth/logout")
+    .then(() => markPending(false))
+    .finally(() => { closing = undefined; });
+  return closing;
+}
 
 export interface User {
   id: string;
@@ -41,6 +64,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const { data: user, isLoading } = useQuery<User | null>({
     queryKey: ["/api/auth/me"],
+    queryFn: async context => {
+      try { await finishLogout(); } catch { return null; }
+      return getQueryFn<User | null>({ on401: "returnNull" })(context);
+    },
     retry: false,
     staleTime: 0,
     refetchOnWindowFocus: true,
@@ -49,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loginMutation = useMutation({
     mutationFn: async ({ username, password }: { username: string; password: string }) => {
+      await finishLogout();
       const res = await apiRequest("POST", "/api/auth/login", { username, password });
       return res.json();
     },
@@ -64,6 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const registerMutation = useMutation({
     mutationFn: async ({ username, password, email, displayName }: { username: string; password: string; email?: string; displayName?: string }) => {
+      await finishLogout();
       const res = await apiRequest("POST", "/api/auth/register", { username, password, email, displayName });
       return res.json();
     },
@@ -72,17 +101,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       queryClient.invalidateQueries({
         predicate: (query) => query.queryKey[0] !== "/api/auth/me",
       });
-    },
-  });
-
-  const logoutMutation = useMutation({
-    mutationFn: async () => {
-      await apiRequest("POST", "/api/auth/logout");
-    },
-    onSuccess: () => {
-      finishIntro();
-      queryClient.setQueryData(["/api/auth/me"], null);
-      queryClient.clear();
     },
   });
 
@@ -95,6 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const startDemo = async (language: "pl" | "en" = "pl") => {
+    await finishLogout();
     const response = await apiRequest("POST", "/api/auth/demo", { language });
     const demo: User = await response.json();
     await queryClient.cancelQueries();
@@ -103,7 +122,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = async () => {
-    await logoutMutation.mutateAsync();
+    markPending(true);
+    finishIntro();
+    await queryClient.cancelQueries();
+    queryClient.removeQueries({ predicate: q => q.queryKey[0] !== "/api/auth/me" });
+    queryClient.getMutationCache().clear();
+    queryClient.setQueryData(["/api/auth/me"], null);
+    try {
+      await finishLogout();
+    } catch {
+      toast({ variant: "destructive", title: user?.language === "en"
+        ? "Signed out locally. Reconnect and refresh to end the server session."
+        : "Wylogowano lokalnie. Po odzyskaniu połączenia odśwież stronę, aby zakończyć sesję na serwerze." });
+    }
   };
 
   return (
