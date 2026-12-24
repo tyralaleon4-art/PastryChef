@@ -1,3 +1,4 @@
+import { subscriptionInfo, annualPlan, planPrice, taxNote } from "@shared/subscription";
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -18,6 +19,10 @@ test('existing accounts, admin access, trial creation, expiry and renewal', asyn
     const statements = readFileSync('server/ensure-schema.ts','utf8').match(/ALTER TABLE "users" ADD COLUMN IF NOT EXISTS [^;]+;/g)!;
     assert.equal(statements.length,4);
     for (let pass=0;pass<2;pass++) for (const statement of statements) await tx.execute(sql.raw(statement));
+    await tx.execute(sql`CREATE TEMP TABLE subscription_requests (LIKE public.subscription_requests INCLUDING ALL) ON COMMIT DROP`);
+    t.mock.method(db,'select',tx.select.bind(tx));
+    t.mock.method(db,'insert',tx.insert.bind(tx));
+    t.mock.method(db,'update',tx.update.bind(tx));
     t.mock.method(storage, 'getUser', async (id:string) => (await tx.select().from(users).where(eq(users.id,id)))[0]);
     t.mock.method(storage, 'getAllUsers', () => tx.select().from(users));
     t.mock.method(storage, 'getUserByUsername', async () => undefined);
@@ -70,7 +75,7 @@ test('existing accounts, admin access, trial creation, expiry and renewal', asyn
       assert.equal((await call('recipes')).status,200);
       for (const update of [{subscriptionExpiresAt:'2001-01-01T00:00:00Z'}, {subscriptionExpiresAt:null,subscriptionStatus:'expired'}, {subscriptionStatus:'canceled'}]) {
         assert.equal(await change(update),200);
-        for (const path of ['recipes','ingredients','production-plans','ai/recipe-chat']) {
+        for (const path of ['recipe-data/export','recipes','ingredients','production-plans','ai/recipe-chat']) {
           const response = await call(path,path.startsWith('ai/')?'POST':'GET');
           assert.equal(response.status,402);
           assert.deepEqual(await response.json(),{code:'SUBSCRIPTION_EXPIRED'});
@@ -84,6 +89,28 @@ test('existing accounts, admin access, trial creation, expiry and renewal', asyn
         assert.equal(card.status,200);
         assert.deepEqual((await card.json()).ingredients,['Mango']);
       }
+      const request='auth/subscription-request';
+      const inbox='admin/subscription-requests';
+      assert.equal((await call(request,'POST',{message:'  '})).status,400);
+      assert.equal((await call(request,'POST',{message:'Renew',userId:'legacy'})).status,201);
+      assert.equal((await call(request,'POST',{message:'Again'})).status,409);
+      assert.equal((await call(inbox)).status,402);
+      actor='legacy';
+      assert.equal(await (await call(request)).json(),null);
+      assert.equal((await call(inbox)).status,403);
+      actor='admin';
+      const [entry]=await (await call(inbox)).json();
+      assert.equal(entry.userId,id);
+      const replyPath=inbox+'/'+entry.requestId;
+      assert.equal((await call(replyPath,'POST',{reply:'Contact us'})).status,204);
+      assert.deepEqual(await (await call(inbox)).json(),[]);
+      actor=id;
+      assert.equal((await (await call(request)).json()).reply,'Contact us');
+      assert.equal((await call('recipes')).status,402);
+      assert.equal((await call(request,'POST',{message:'Help'})).status,201);
+      actor='admin';
+      assert.equal((await call(replyPath,'POST',{reply:'Old'})).status,409);
+      actor=id;
       assert.equal((await call('auth/logout','POST')).status,200);
       actor = '';
       assert.equal((await call(cardPath)).status,200);
@@ -92,4 +119,27 @@ test('existing accounts, admin access, trial creation, expiry and renewal', asyn
       assert.equal((await (await call('auth/me')).json()).email,null);
     } finally { server.close(); }
   });
+});
+
+test('subscription milestones use elapsed time across offsets and DST, including indefinite and exempt accounts',()=>{
+ const now=Date.parse('2026-03-28T12:00:00+01:00');
+ const trial={role:'user',subscriptionStatus:'trial' as const};
+ for(const [days,warning] of [[8,null],[7,7],[4,7],[3,3],[2,3],[1,1]] as const){
+  const view=subscriptionInfo({...trial,subscriptionExpiresAt:new Date(now+days*86400000)},now);
+  assert.equal(view.days,days);assert.equal(view.warning,warning);assert.equal(view.status,'trial');
+ }
+ const until='2026-03-29T13:00:00+02:00';
+ const account={...trial,subscriptionExpiresAt:until};
+ assert.equal(subscriptionInfo(account,now).days,1);
+ assert.equal(subscriptionInfo(account,Date.parse(until)+1).status,'expired');
+ assert.equal(subscriptionInfo({...trial,subscriptionStatus:'canceled'},now).status,'canceled');
+ assert.equal(subscriptionInfo({role:'admin',subscriptionStatus:'expired'},now).status,'admin');
+ assert.equal(subscriptionInfo({role:'demo'},now).status,'demo');
+ const active=subscriptionInfo({role:'user',subscriptionStatus:'active'},now);
+ assert.equal(active.days,null);assert.equal(active.warning,null);assert.equal(active.status,'active');
+ for(const pl of [true,false]){
+   assert.match(planPrice(pl,true),pl?/zł/:/PLN/);
+   assert.match(taxNote(pl,true),/VAT/);
+   if(annualPlan.vat==='pending')assert.doesNotMatch(planPrice(pl,false),/\d/);
+ }
 });

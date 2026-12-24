@@ -1,3 +1,4 @@
+import { SubscriptionNotice } from "../subscription";
 import { LogOut } from "lucide-react";
 import { useI18n } from "@/i18n";
 import { Button } from "@/components/ui/button";
@@ -52,6 +53,7 @@ export default function Header({ title, subtitle, action }: HeaderProps) {
           </div>
         </div>
       </div>
+      <SubscriptionNotice />
     </header>
   );
 }

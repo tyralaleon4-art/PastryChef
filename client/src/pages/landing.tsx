@@ -1,3 +1,4 @@
+import { Pricing } from "@/components/subscription";
 import { CakePreview } from "@/components/cake-preview";
 import { InstallAppDialog } from "@/components/install-app-dialog";
 import { useEffect, useState } from 'react';
@@ -33,7 +34,7 @@ export default function Landing() {
     const previous = root.style.scrollBehavior;
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) root.style.scrollBehavior = 'smooth';
     const anchor = window.location.hash.slice(1);
-    if (['about', 'features', 'steps'].includes(anchor)) document.getElementById(anchor)?.scrollIntoView({ behavior: 'instant' });
+    if (['about', 'features', 'steps', 'pricing'].includes(anchor)) document.getElementById(anchor)?.scrollIntoView({ behavior: 'instant' });
     return () => { root.style.scrollBehavior = previous; };
   }, []);
   const [busy,setBusy] = useState(false);
@@ -100,9 +101,10 @@ export default function Landing() {
     <header className="border-b border-[#E6DDD2]">
       <nav className={`${width} flex flex-wrap items-center justify-between py-4 md:py-5 gap-3 text-sm font-medium`}>
         <a href="#" className="flex items-center gap-3 font-heading text-[22px] tracking-tight font-bold"><img src="/logo-pastry-pro-dark.png" className="size-11 rounded-xl" alt="" />Pastry Pro</a>
-        <div className="order-last lg:order-none flex w-full lg:w-auto justify-between lg:gap-5 xl:gap-8 text-[13px] sm:text-sm text-[#59463c] pt-2 lg:pt-0">
+        <div className="order-last lg:order-none flex flex-wrap gap-2 w-full lg:w-auto justify-between lg:gap-5 xl:gap-8 text-[13px] sm:text-sm text-[#59463c] pt-2 lg:pt-0">
           <a href="#features" className="hover:underline">{tr('Funkcje','Features')}</a>
           <a href="#steps" className="hover:underline">{tr('Jak to działa','How it works')}</a>
+          <a href="#pricing" className="hover:underline">{tr("Cennik","Pricing")}</a>
           <a href="#about" className="hover:underline">{tr('O twórcy','About the creator')}</a>
         </div>
         <div className="flex items-center gap-1 font-semibold text-xs sm:ml-auto lg:ml-0" aria-label={tr('Język','Language')}>
@@ -146,6 +148,7 @@ export default function Landing() {
           <span className="font-mono text-accent text-2xl">0{i+1}</span>{step}
         </li>)}</ol>
       </section>
+      <Pricing pl={pl} signup={signup}/>
       <section id="about" className={`${width} grid items-center gap-8 lg:gap-x-16 md:grid-cols-[0.8fr_1.2fr] mb-16 lg:mb-20 rounded-3xl border border-[#E6DDD2] bg-[#fffdfa] p-5 sm:p-9 lg:p-14`}>
         <div className="order-2 md:order-first">
           <figure className="bg-[#2B1B17] rounded-2xl overflow-hidden text-center text-[#F7F3EE]">

@@ -68,6 +68,11 @@ export async function ensureRuntimeSchema(): Promise<void> {
     const host = new URL(connectionString).hostname;
     if (host.endsWith(".render.com") || (process.env.RENDER === "true" && host.startsWith("dpg-"))) {
       await migrationPool.query(`
+        CREATE TABLE IF NOT EXISTS subscription_requests (
+          user_id varchar PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+          request_id varchar NOT NULL DEFAULT gen_random_uuid(), message text NOT NULL,
+          reply text, created_at timestamptz NOT NULL DEFAULT now()
+        );
         ALTER TABLE recipes ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
         CREATE TABLE IF NOT EXISTS recipe_drafts (
           user_id varchar NOT NULL REFERENCES users(id) ON DELETE CASCADE,

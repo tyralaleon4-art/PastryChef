@@ -434,3 +434,11 @@ export type ProductionPlanWithDetails = ProductionPlan & {
     recipe: RecipeWithDetails;
   })[];
 };
+
+export const subscriptionRequests = pgTable('subscription_requests', {
+  userId: varchar('user_id').primaryKey().references(()=>users.id,{onDelete:'cascade'}),
+  requestId: varchar('request_id').notNull().default(sql`gen_random_uuid()`),
+  message: text('message').notNull(),
+  reply: text('reply'),
+  createdAt: timestamp('created_at',{withTimezone:true}).notNull().defaultNow(),
+});

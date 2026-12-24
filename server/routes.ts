@@ -1,3 +1,4 @@
+import { registerSubscriptionContact } from "./subscription-contact";
 import { registerRecipeProtection } from "./recipe-protection";
 import { registerDemo } from "./demo";
 import { subscriptionStatuses } from "@shared/subscription";
@@ -50,6 +51,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     next();
   });
   registerDemo(app);
+  registerSubscriptionContact(app);
   app.use("/api", (req, res, next) => {
     if (/^\/(auth|public)(\/|$)/i.test(req.path)) return next();
     return requireSubscription(req, res, next);

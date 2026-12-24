@@ -1,3 +1,4 @@
+import { annualPlan } from "@shared/subscription";
 import { seedCatalog } from "./catalog";
 import { 
   users, 
@@ -162,7 +163,7 @@ export class DatabaseStorage implements IStorage {
       }
       const [account] = await tx.insert(users).values({
         username, email, displayName, password: passwordHash, role: "user", subscriptionStatus: "trial",
-        subscriptionExpiresAt: new Date(Date.now() + 30 * 86400000),
+        subscriptionExpiresAt: new Date(Date.now() + annualPlan.trialDays * 86400000),
       }).onConflictDoNothing().returning();
       if (!account) return "USERNAME_TAKEN" as const;
       await seedCatalog(tx, account.id);

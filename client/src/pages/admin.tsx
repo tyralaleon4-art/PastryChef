@@ -1,6 +1,7 @@
+import { SubscriptionInbox } from "@/components/subscription-contact";
 import { PasswordInput } from "@/components/password-input";
 import { addDays, addYears, endOfDay, format, parseISO } from "date-fns";
-import { accessExpired, type SubscriptionStatus } from "@shared/subscription";
+import { accessExpired, annualPlan, type SubscriptionStatus } from "@shared/subscription";
 import type { User as AdminUser } from "@/hooks/use-auth";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -73,7 +74,7 @@ function UserFormDialog({ user, onClose }: { user?: AdminUser; onClose: () => vo
     const current = parseISO(form.expiry);
     const base = current > today ? current : today;
     setForm(f => ({ ...f, status: trial ? "trial" : "active",
-      expiry: format(trial ? addDays(base, 30) : addYears(base, 1), "yyyy-MM-dd") }));
+      expiry: format(trial ? addDays(base, annualPlan.trialDays) : addYears(base, 1), "yyyy-MM-dd") }));
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -168,7 +169,7 @@ function UserFormDialog({ user, onClose }: { user?: AdminUser; onClose: () => vo
               <SelectTrigger id="account-status"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {Object.entries(statusLabels[language]).map(([key, label]) =>
-                  (key !== "canceled" || user?.subscriptionStatus === "canceled") && <SelectItem key={key} value={key}>{label}</SelectItem>)}
+                  <SelectItem key={key} value={key}>{label}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
@@ -432,6 +433,7 @@ export default function Admin() {
         />
 
         <div className="p-4 md:p-6 space-y-6">
+          <SubscriptionInbox users={users} edit={u=>{setEditUser(u);setEditOpen(true)}} pl={language==="pl"}/>
           <IngredientDuplicates />
           {/* Stats */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -507,9 +509,9 @@ export default function Admin() {
                           <p className="text-sm text-muted-foreground truncate">@{u.username}</p>
                           <div className="mt-1 flex items-center flex-wrap gap-2 text-xs text-muted-foreground">
                             <Badge variant={accessExpired(u) ? "destructive" : "outline"}>
-                              {statusLabels[language][accessExpired(u) && u.subscriptionStatus !== "canceled" ? "expired" : u.subscriptionStatus]}
+                              {u.role === "admin" ? t("admin.administrator") : statusLabels[language][accessExpired(u) && u.subscriptionStatus !== "canceled" ? "expired" : u.subscriptionStatus]}
                             </Badge>
-                            {u.subscriptionExpiresAt ? `${language === "pl" ? "Do" : "Until"} ${new Date(u.subscriptionExpiresAt).toLocaleDateString(language === "pl" ? "pl-PL" : "en-GB")}` : language === "pl" ? "Bezterminowo" : "No expiry"}
+                            {u.role === "admin" ? null : u.subscriptionExpiresAt ? `${language === "pl" ? "Do" : "Until"} ${new Date(u.subscriptionExpiresAt).toLocaleDateString(language === "pl" ? "pl-PL" : "en-GB")}` : accessExpired(u) ? null : language === "pl" ? "Bezterminowo" : "No expiry"}
                           </div>
                         </div>
                         <Badge variant={u.role === "admin" ? "default" : "secondary"} className="ml-2 hidden sm:inline-flex">

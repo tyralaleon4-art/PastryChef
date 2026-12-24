@@ -1,3 +1,6 @@
+import { MySubscription } from "@/components/subscription";
+import { Link, useSearch } from 'wouter';
+import { subscriptionInfo } from '@shared/subscription';
 import { RecipeExport } from "@/components/recipe-recovery";
 import { PasswordInput } from "@/components/password-input";
 import { InstallAppDialog } from "@/components/install-app-dialog";
@@ -23,7 +26,9 @@ export default function Settings() {
   const { user, isAdmin, logout } = useAuth();
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const { t } = useI18n();
+  const { t,language } = useI18n();
+  const subscription = new URLSearchParams(useSearch()).get('tab')==='subscription';
+  const warning = user && subscriptionInfo(user).warning;
 
   const initials = user?.displayName
     ? user.displayName.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2)
@@ -111,6 +116,11 @@ export default function Settings() {
 
         <div className="p-4 md:p-6 space-y-6 max-w-2xl">
 
+          <nav className="flex flex-wrap gap-1 bg-muted p-1 rounded-xl text-sm font-semibold">
+            <Link className={`flex-1 text-center py-3 rounded-lg ${!subscription?'bg-card shadow-sm':''}`} aria-current={!subscription?'page':undefined} href="/settings">{language==='pl'?'Konto':'Account'}</Link>
+            <Link className={`flex-1 text-center py-3 rounded-lg ${subscription?'bg-card shadow-sm':''}`} aria-current={subscription?'page':undefined} href="/settings?tab=subscription">{language==='pl'?'Moja subskrypcja':'My subscription'}{warning?' !':''}</Link>
+          </nav>
+          {subscription?<MySubscription key={user?.id}/>:<>
           {/* Account overview */}
           <Card>
             <CardContent className="pt-6">
@@ -255,6 +265,7 @@ export default function Settings() {
             </CardContent>
           </Card>
 
+          </>}
           <Button variant="outline" className="w-full min-h-[44px]" onClick={logout}>
             <LogOut />{user?.language === "en" ? "Sign out of your account" : "Wyloguj się z konta"}
           </Button>

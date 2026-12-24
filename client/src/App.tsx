@@ -1,3 +1,4 @@
+import { MySubscription } from "@/components/subscription";
 import { EntryIntro } from "@/components/entry-intro";
 import { DemoBanner } from "@/components/demo-banner";
 import { accessExpired } from "@shared/subscription";
@@ -87,7 +88,10 @@ function ProtectedRouter() {
       else if (Number.isFinite(remaining)) timer = window.setTimeout(schedule, Math.min(remaining + 1, 2_000_000_000));
     }
     schedule();
-    return () => clearTimeout(timer);
+    const tick = () => refresh(n => n + 1);
+    const interval = window.setInterval(tick, 30000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { clearTimeout(timer);clearInterval(interval);document.removeEventListener('visibilitychange', tick); };
   }, [expires]);
 
   // Bundled here: the landing page chunk may not be available offline.
@@ -122,8 +126,9 @@ function ProtectedRouter() {
     return <main className="min-h-screen login-bg grid place-items-center px-5 py-10">
       <section className="w-full max-w-md rounded-2xl border bg-card p-7 sm:p-10 text-center shadow-sm space-y-5">
         <img src="/logo-pastry-pro-dark.png?v=2" alt="" className="mx-auto size-14 rounded-xl" />
-        <h1 className="text-2xl font-bold tracking-tight">{pl ? "Twój dostęp do Pastry Pro wygasł" : "Your Pastry Pro access has expired"}</h1>
-        <p className="text-muted-foreground leading-relaxed">{pl ? "Wszystkie Twoje receptury są bezpiecznie zapisane. Skontaktuj się z nami, aby przedłużyć dostęp." : "All your recipes are safely stored. Contact us to renew your access."}</p>
+        <h1 className="text-xl font-bold break-all">Pastry Pro · @{user.username}</h1>
+        <MySubscription key={user.id}/>
+        <Button variant="outline" className="w-full" onClick={()=>window.location.reload()}><RefreshCw/>{pl?'Sprawdź dostęp':'Check access'}</Button>
         <Button className="w-full" onClick={() => logout().catch(() => setFailed(true))}>{pl ? "Wyloguj się" : "Log out"}</Button>
         {failed && <p role="alert">{pl ? "Nie udało się wylogować. Spróbuj ponownie." : "Could not log out. Please try again."}</p>}
       </section>
