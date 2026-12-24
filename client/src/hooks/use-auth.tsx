@@ -11,6 +11,7 @@ export interface User {
   subscriptionExpiresAt: string | null;
   displayName: string | null;
   role: string;
+  isDemo?: boolean;
   createdAt: string | null;
   language: "pl" | "en" | null;
 }
@@ -21,6 +22,7 @@ interface AuthContextType {
   isAdmin: boolean;
   login: (username: string, password: string) => Promise<void>;
   register: (username: string, password: string, email?: string, displayName?: string) => Promise<void>;
+  startDemo: (language?: "pl" | "en") => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -83,6 +85,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await registerMutation.mutateAsync({ username, password, email, displayName });
   };
 
+  const startDemo = async (language: "pl" | "en" = "pl") => {
+    const response = await apiRequest("POST", "/api/auth/demo", { language });
+    const demo: User = await response.json();
+    await queryClient.cancelQueries();
+    queryClient.removeQueries({ predicate: q => q.queryKey[0] !== "/api/auth/me" });
+    queryClient.setQueryData(["/api/auth/me"], demo);
+  };
+
   const logout = async () => {
     await logoutMutation.mutateAsync();
   };
@@ -94,6 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAdmin: user?.role === "admin",
       login,
       register,
+      startDemo,
       logout,
     }}>
       {children}

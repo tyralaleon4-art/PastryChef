@@ -1,3 +1,4 @@
+import { expandRecipeToBaseIngredients, getRecipeBaseWeightGrams } from "@shared/recipeMetrics";
 import type { Express, Request, Response } from "express";
 import OpenAI from "openai";
 import { storage } from "./storage";
@@ -256,31 +257,14 @@ Odpowiadaj po polsku, konkretnie. Przy nowych przepisach podaj dokładne ilości
           ? parseFloat(pr.targetWeight) * 1000 
           : parseFloat(pr.targetWeight);
         
-        // Calculate base recipe weight (sum of all ingredients)
-        const baseWeight = recipe.recipeIngredients.reduce((sum: number, ri: RecipeIngredient & { ingredient: Ingredient }) => {
-          let weightInG = parseFloat(ri.quantity);
-          if (ri.unit === "kg") weightInG *= 1000;
-          if (ri.unit === "ml" || ri.unit === "l") {
-            const density = ri.ingredient.densityGPerMl ? parseFloat(ri.ingredient.densityGPerMl) : 1;
-            if (ri.unit === "l") weightInG *= 1000;
-            weightInG *= density;
-          }
-          return sum + weightInG;
-        }, 0);
-
+        const baseWeight = getRecipeBaseWeightGrams(recipe);
         const scaleFactor = baseWeight > 0 ? targetWeightG / baseWeight : 1;
-
-        const scaledIngredients: ScaledIngredient[] = recipe.recipeIngredients.map((ri: RecipeIngredient & { ingredient: Ingredient }) => {
-          const originalQty = parseFloat(ri.quantity);
-          const scaledQty = originalQty * scaleFactor;
-          
-          return {
-            name: ri.ingredient.name,
-            originalQuantity: originalQty,
-            scaledQuantity: Math.round(scaledQty * 100) / 100,
-            unit: ri.unit,
-          };
-        });
+        const scaledIngredients: ScaledIngredient[] = expandRecipeToBaseIngredients(recipe, 1).map(line => ({
+          name: line.ingredientName,
+          originalQuantity: line.quantity,
+          scaledQuantity: Math.round(line.quantity * scaleFactor * 100) / 100,
+          unit: line.unit,
+        }));
 
         return {
           recipeName: recipe.name,

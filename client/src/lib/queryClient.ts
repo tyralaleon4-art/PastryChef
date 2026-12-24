@@ -1,8 +1,17 @@
+import { toast } from "@/hooks/use-toast";
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
     const text = (await res.text()) || res.statusText;
+    if (res.status === 403 && text.includes("DEMO_READ_ONLY")) {
+      const message = document.documentElement.lang === "en"
+        ? "Changes cannot be saved in Demo mode. Create a free account to add your own recipes."
+        : "W trybie Demo nie można zapisywać zmian. Załóż darmowe konto, aby dodawać własne receptury.";
+      // Display the specific reason after individual forms handle the failed request.
+      window.setTimeout(() => toast({ title: message }), 0);
+      throw new Error(message);
+    }
     if (res.status === 402 && text.includes("SUBSCRIPTION_EXPIRED")) {
       void queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
     }

@@ -1,3 +1,4 @@
+import { registerDemo } from "./demo";
 import { subscriptionStatuses } from "@shared/subscription";
 import { registerRecipeSharing } from "./recipe-sharing";
 import type { Express } from "express";
@@ -43,6 +44,7 @@ const accessFields = z.object({
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  registerDemo(app);
   app.use("/api", (req, res, next) => {
     if (/^\/(auth|public)(\/|$)/i.test(req.path)) return next();
     return requireSubscription(req, res, next);
@@ -98,7 +100,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Username and password are required" });
       }
       const user = await storage.getUserByUsername(username);
-      if (!user) {
+      if (!user || user.role === "demo") {
         return res.status(401).json({ message: "Invalid username or password" });
       }
       const valid = await verifyPassword(password, user.password);
@@ -123,7 +125,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post("/api/auth/logout", (req, res) => {
-    req.session.destroy(() => {
+    req.session.destroy(error => {
+      if (error) return res.status(500).json({message:"Logout failed"});
       res.json({ message: "Logged out" });
     });
   });
@@ -138,7 +141,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: "User not found" });
       }
       const { password: _, billingCustomerId: _billing, ...safeUser } = user;
-      res.json(safeUser);
+      res.json(user.role === "demo" ? { ...safeUser, isDemo: true, language: req.session.demoLanguage ?? "pl" } : safeUser);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch user" });
     }
@@ -193,7 +196,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/admin/users", requireAuth, requireAdmin, async (req, res) => {
     try {
       const allUsers = await storage.getAllUsers();
-      const safe = allUsers.map(({ password: _, billingCustomerId: _billing, ...u }) => u);
+      const safe = allUsers.filter(u => u.role !== "demo").map(({ password: _, billingCustomerId: _billing, ...u }) => u);
       res.json(safe);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch users" });
@@ -211,6 +214,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (language !== undefined && language !== "pl" && language !== "en") {
         return res.status(400).json({ message: "Language must be 'pl' or 'en'" });
       }
+      if (role && !["admin", "user"].includes(role)) return res.status(400).json({ message: "Invalid role" });
       if (String(username).trim().toLowerCase() === "demo_pastry_pro") return res.status(409).json({ message: "Username reserved" });
       const existing = await storage.getUserByUsername(username);
       if (existing) {
@@ -231,7 +235,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const access = accessFields.safeParse(req.body);
       if (!access.success) return res.status(400).json({ message: "Invalid email, subscription status or expiry date" });
       const { username, password, role, displayName, language } = req.body;
+      if ((await storage.getUser(id))?.role === "demo") return res.sendStatus(403);
       const updateData: any = { ...access.data };
+      if (role && !["admin", "user"].includes(role)) return res.status(400).json({ message: "Invalid role" });
       if (String(username).trim().toLowerCase() === "demo_pastry_pro") return res.status(409).json({ message: "Username reserved" });
       if (username) updateData.username = username;
       if (role) updateData.role = role;
@@ -253,6 +259,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/admin/users/:id", requireAuth, requireAdmin, async (req, res) => {
     try {
       const { id } = req.params;
+      if ((await storage.getUser(id))?.role === "demo") return res.sendStatus(403);
       // Prevent deleting yourself
       if (id === req.session.userId) {
         return res.status(400).json({ message: "Cannot delete your own account" });
@@ -275,6 +282,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       const sourceUser = await storage.getUser(sourceUserId);
       const targetUser = await storage.getUser(body.targetUserId);
+      if (targetUser?.role === "demo") return res.sendStatus(403);
       if (!sourceUser || !targetUser) return res.status(404).json({ message: "User not found" });
       res.json(await storage.transferRecipes(sourceUserId, body.targetUserId));
     } catch (error) {
@@ -906,7 +914,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const html = renderProductionPlanPrint(
         plan,
         new Map(recipes.map((recipe) => [recipe.id, recipe])),
-        user?.language === "en" ? "en" : "pl",
+        (req.session.demoLanguage ?? user?.language) === "en" ? "en" : "pl",
       );
 
       res.setHeader('Content-Type', 'text/html; charset=utf-8');

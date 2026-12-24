@@ -163,3 +163,16 @@ img[width="1"][height="1"][src^="data:image/gif"] {
     transform: translateX(-100%);
   }
 }
+
+/* Reserve the actual banner height, including wrapped copy on small screens. */
+.demo-layout {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: calc(100dvh - var(--status-height, 0px));
+}
+.demo-pages { container-type: size; overflow: auto; min-width: 0; }
+#root .demo-pages .h-screen { height: 100cqh; }
+#root .demo-pages .min-h-screen { min-height: 100cqh; }
+@media (min-width: 768px) {
+  #root .demo-pages .md\:h-screen { height: 100cqh; }
+}

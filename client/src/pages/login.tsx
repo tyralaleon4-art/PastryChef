@@ -12,7 +12,7 @@ import { useI18n } from "@/i18n";
 import { BRANDING } from "@/config/branding";
 
 export default function Login() {
-  const { login, register } = useAuth();
+  const { login, register, startDemo } = useAuth();
   const [location, setLocation] = useLocation();
   const search = useSearch();
   const signup = location === "/register" || new URLSearchParams(search).get("mode") === "register";
@@ -147,6 +147,20 @@ export default function Login() {
                 </form>
               </TabsContent>
             </Tabs>
+            {!signup && <Button variant="outline" className="w-full mt-3 h-11" disabled={isLoading}
+              onClick={async () => {
+                setIsLoading(true);
+                try {
+                  await startDemo(language);
+                  setLocation("/");
+                } catch (error) {
+                  setError(String(error).includes("429:")
+                    ? (pl ? "Zbyt wiele prób. Spróbuj za minutę." : "Too many attempts. Try again in a minute.")
+                    : (pl ? "Nie udało się otworzyć demo. Spróbuj ponownie." : "Could not open the demo. Please retry."));
+                } finally { setIsLoading(false); }
+              }}>
+              {pl ? "Wypróbuj wersję Demo" : "Try the demo"}
+            </Button>}
           </CardContent>
         </Card>
 

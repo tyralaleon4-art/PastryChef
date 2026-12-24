@@ -109,7 +109,7 @@ export default function ProductionPlan() {
   const calculateRecipeProgress = () => {
     if (!selectedRecipeForProduction) return 0;
     
-    const totalIngredients = selectedRecipeForProduction.recipe.recipeIngredients.length;
+    const totalIngredients = productionLines.length;
     const totalInstructions = selectedRecipeForProduction.recipe.instructions?.length || 0;
     const totalSteps = totalIngredients + totalInstructions;
     
@@ -212,20 +212,17 @@ export default function ProductionPlan() {
     }
   });
 
-  // Helper function to convert units for scaling
-  const convertToGrams = (quantity: number, unit: string): number => {
-    switch (unit) {
-      case 'g': return quantity;
-      case 'kg': return quantity * 1000;
-      case 'ml': return quantity; // Assuming 1ml ≈ 1g for most ingredients
-      case 'l': return quantity * 1000;
-      case 'pcs': return quantity * 100; // Rough estimate: 1 piece ≈ 100g
-      default: return quantity;
-    }
-  };
-
-
   const recipeMap = useMemo(() => new Map(recipes.map((r) => [r.id, r])), [recipes]);
+
+  const productionRecipe = selectedRecipeForProduction?.recipe;
+  const productionLines = productionRecipe ? [
+    ...productionRecipe.recipeIngredients,
+    ...(productionRecipe.recipeSubrecipes ?? []).map(sub => ({ ...sub, ingredient: sub.childRecipe })),
+  ] : [];
+  const baseWeight = productionRecipe ? getRecipeBaseWeightGrams(productionRecipe, recipeMap) : 0;
+  const productionScale = selectedRecipeForProduction && baseWeight > 0
+    ? Number(selectedRecipeForProduction.targetWeight) * (selectedRecipeForProduction.targetUnit === 'kg' ? 1000 : 1) / baseWeight
+    : 1;
 
   // Calculate aggregate ingredient requirements for planning mode (expanding sub-recipes to base ingredients)
   const aggregateIngredients = useMemo((): ScaledIngredientRequirement[] => {
@@ -796,19 +793,8 @@ export default function ProductionPlan() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-3">
-                  {selectedRecipeForProduction.recipe.recipeIngredients.map((recipeIngredient: any) => {
-                    const targetGrams = selectedRecipeForProduction.targetUnit === "kg" ? 
-                      Number(selectedRecipeForProduction.targetWeight) * 1000 : 
-                      Number(selectedRecipeForProduction.targetWeight);
-                    
-                    // Calculate original recipe weight
-                    const originalWeight = selectedRecipeForProduction.recipe.recipeIngredients.reduce((sum: number, ri: any) => {
-                      return sum + convertToGrams(Number(ri.quantity), ri.unit);
-                    }, 0);
-                    
-                    const scaleFactor = originalWeight > 0 ? targetGrams / originalWeight : 1;
-                    const scaledQuantity = Number(recipeIngredient.quantity) * scaleFactor;
-                    
+                  {productionLines.map(recipeIngredient => {
+                    const scaledQuantity = Number(recipeIngredient.quantity) * productionScale;
                     return (
                       <div key={recipeIngredient.id} className="flex items-center space-x-3 p-3 rounded-lg border">
                         <Checkbox

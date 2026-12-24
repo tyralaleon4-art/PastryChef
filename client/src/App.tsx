@@ -1,3 +1,4 @@
+import { DemoBanner } from "@/components/demo-banner";
 import { accessExpired } from "@shared/subscription";
 import { Switch, Route, Redirect } from "wouter";
 import { useState, useEffect, Component, ReactNode, Suspense, lazy } from "react";
@@ -112,7 +113,7 @@ function ProtectedRouter() {
     </main>;
   }
 
-  return (
+  const pages = (
     <>
       <Suspense fallback={<PageLoader />}>
         <Switch>
@@ -133,6 +134,11 @@ function ProtectedRouter() {
       <BottomNav />
     </>
   );
+  if (!user.isDemo) return pages;
+  return <div className="demo-layout">
+    <DemoBanner />
+    <div className="demo-pages">{pages}</div>
+  </div>;
 }
 
 // ─── App ───────────────────────────────────────────────────────────────────────
