@@ -46,13 +46,10 @@ export default function Login() {
 
         <Card className="shadow-sm">
           <CardHeader className="items-center text-center space-y-0 px-6 pt-10 pb-7 sm:px-10">
-            <img
-              src="/logo-pastry-pro-dark.png"
-              alt=""
-              className="h-24 w-24 rounded-2xl object-cover"
-            />
-            <h1 className="pt-5 text-2xl font-bold text-foreground">{BRANDING.productName}</h1>
-            <p className="text-sm text-muted-foreground">by {BRANDING.creatorName}</p>
+            <h1>
+              <img src="/pastry-pro-signature.png" alt={`${BRANDING.productName} by ${BRANDING.creatorName}`}
+                className="w-auto h-48 object-contain" />
+            </h1>
             <CardDescription className="pt-4">{t("login.continue")}</CardDescription>
           </CardHeader>
           <CardContent className="px-6 pb-10 sm:px-10">

@@ -50,11 +50,8 @@ export default function MobileNav() {
         <SheetDescription className="sr-only">{t("nav.dashboard")}</SheetDescription>
         <div className="p-5 border-b border-sidebar-border flex-shrink-0">
           <div className="flex items-center gap-3" data-testid="mobile-app-title">
-            <img src="/logo-pastry-pro-dark.png" alt="" className="w-12 h-12 rounded-lg object-cover flex-shrink-0" />
-            <div>
-              <p className="font-heading text-base font-bold text-sidebar-foreground tracking-tight leading-tight">{BRANDING.productName}</p>
-              <p className="text-xs text-sidebar-foreground/60">by {BRANDING.creatorName}</p>
-            </div>
+            <img src="/pastry-pro-horizontal.png" alt={`${BRANDING.productName} by ${BRANDING.creatorName}`}
+              className="w-48 max-w-full h-auto" />
           </div>
         </div>
 

@@ -37,11 +37,8 @@ export default function Sidebar() {
     <aside className="hidden md:flex flex-col sidebar-nav bg-sidebar border-r border-sidebar-border w-64 flex-shrink-0 overflow-y-auto" data-testid="sidebar">
       <div className="p-6 border-b border-sidebar-border">
         <div className="flex items-center gap-3" data-testid="app-title">
-          <img src="/logo-pastry-pro-dark.png" alt="" className="w-12 h-12 rounded-lg object-cover flex-shrink-0" />
-          <div>
-            <p className="font-heading text-base font-bold text-sidebar-foreground tracking-tight leading-tight">{BRANDING.productName}</p>
-            <p className="text-xs text-sidebar-foreground/60">by {BRANDING.creatorName}</p>
-          </div>
+          <img src="/pastry-pro-horizontal.png" alt={`${BRANDING.productName} by ${BRANDING.creatorName}`}
+              className="w-48 max-w-full h-auto" />
         </div>
       </div>
       

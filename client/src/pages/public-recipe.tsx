@@ -29,8 +29,9 @@ export default function PublicRecipePage({ token }: { token: string }) {
   return <main className="min-h-screen bg-background px-4 py-8 sm:py-16">
     <article className="max-w-xl mx-auto rounded-2xl border bg-card overflow-hidden shadow-sm break-words">
       <header className="bg-primary text-primary-foreground px-6 py-5 flex items-center gap-3">
-        <img src="/logo-pastry-pro-dark.png" className="w-10 h-10 rounded-lg" alt="" />
-        <span className="font-semibold flex-1">Pastry Pro</span>
+        <div className="flex-1 min-w-0">
+          <img src="/pastry-pro-horizontal.png" className="w-40 h-auto" alt="Pastry Pro by Leon Tyrała" />
+        </div>
         {(['pl', 'en'] as const).map(lang => <button key={lang} aria-pressed={language === lang} onClick={() => setLanguage(lang)} className="text-sm p-2 rounded-md aria-pressed:bg-white/20">{lang.toUpperCase()}</button>)}
       </header>
       <div className="p-6 sm:p-8 space-y-6" aria-live="polite">

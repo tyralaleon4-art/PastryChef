@@ -103,7 +103,7 @@ function ProtectedRouter() {
     const pl = user.language !== "en";
     return <main className="min-h-screen login-bg grid place-items-center px-5 py-10">
       <section className="w-full max-w-md rounded-2xl border bg-card p-7 sm:p-10 text-center shadow-sm space-y-5">
-        <img src="/logo-pastry-pro-dark.png" alt="" className="mx-auto size-14 rounded-xl" />
+        <img src="/logo-pastry-pro-dark.png?v=2" alt="" className="mx-auto size-14 rounded-xl" />
         <h1 className="text-2xl font-bold tracking-tight">{pl ? "Twój dostęp do Pastry Pro wygasł" : "Your Pastry Pro access has expired"}</h1>
         <p className="text-muted-foreground leading-relaxed">{pl ? "Wszystkie Twoje receptury są bezpiecznie zapisane. Skontaktuj się z nami, aby przedłużyć dostęp." : "All your recipes are safely stored. Contact us to renew your access."}</p>
         <Button className="w-full" onClick={() => logout().catch(() => setFailed(true))}>{pl ? "Wyloguj się" : "Log out"}</Button>

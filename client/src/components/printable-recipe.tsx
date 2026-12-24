@@ -133,7 +133,7 @@ const PrintableRecipe = forwardRef<HTMLDivElement, PrintableRecipeProps>(({
 
       <div className="pp-header">
         <div className="pp-brand">
-          <img className="pp-logo" src="/logo-pastry-pro-light.png" alt={BRANDING.productName} />
+          <img className="pp-logo" src="/logo-pastry-pro-light.png?v=2" alt={BRANDING.productName} />
           <div>
             <h1 className="pp-title">{recipe.name}</h1>
             {subtitle && <p className="pp-subtitle">{subtitle}</p>}

@@ -79,7 +79,7 @@ export function renderProductionPlanPrint(
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${t.docType} - ${escapeHtml(plan.name)}</title>
-<link rel="icon" type="image/png" href="/logo-pastry-pro-dark.png">
+<link rel="icon" type="image/png" sizes="32x32" href="/logo-pastry-pro-dark-32.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
@@ -129,7 +129,7 @@ export function renderProductionPlanPrint(
 <main class="pp-print">
   <div class="pp-header">
     <div class="pp-brand">
-      <img class="pp-logo" src="/logo-pastry-pro-light.png" alt="Pastry Pro">
+      <img class="pp-logo" src="/logo-pastry-pro-light.png?v=2" alt="Pastry Pro">
       <div>
         <h1 class="pp-title">${escapeHtml(plan.name)}</h1>
         ${plan.description ? `<p class="pp-subtitle">${escapeHtml(plan.description)}</p>` : ""}

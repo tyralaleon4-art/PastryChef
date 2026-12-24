@@ -60,7 +60,7 @@ const PrintableProductionPlan = forwardRef<HTMLDivElement, PrintableProductionPl
 
       <div className="pp-header">
         <div className="pp-brand">
-          <img className="pp-logo" src="/logo-pastry-pro-light.png" alt={BRANDING.productName} />
+          <img className="pp-logo" src="/logo-pastry-pro-light.png?v=2" alt={BRANDING.productName} />
           <div>
             <h1 className="pp-title">{planName}</h1>
             {planDescription && <p className="pp-subtitle">{planDescription}</p>}
