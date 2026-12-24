@@ -1,3 +1,4 @@
+import { subscriptionStatuses } from "./subscription";
 import { sql, relations } from "drizzle-orm";
 import { pgTable, text, varchar, integer, decimal, timestamp, json, boolean, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
@@ -9,6 +10,10 @@ export const users = pgTable("users", {
   password: text("password").notNull(),
   role: text("role").notNull().default("user"), // "user" | "admin"
   displayName: text("display_name"),
+  email: text("email"),
+  subscriptionStatus: text("subscription_status", { enum: subscriptionStatuses }).notNull().default("active"),
+  subscriptionExpiresAt: timestamp("subscription_expires_at"),
+  billingCustomerId: text("billing_customer_id"),
   language: text("language", { enum: ["pl", "en"] }).notNull().default("pl"),
   createdAt: timestamp("created_at").defaultNow(),
 });
@@ -274,6 +279,9 @@ export const insertUserSchema = createInsertSchema(users).pick({
   password: true,
   role: true,
   displayName: true,
+  email: true,
+  subscriptionStatus: true,
+  subscriptionExpiresAt: true,
   language: true,
 });
 

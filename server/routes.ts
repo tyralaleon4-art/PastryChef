@@ -1,10 +1,11 @@
+import { subscriptionStatuses } from "@shared/subscription";
 import { registerRecipeSharing } from "./recipe-sharing";
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { registerChatRoutes } from "./replit_integrations/chat";
 import { registerAIRoutes } from "./ai-routes";
-import { requireAuth, requireAdmin, hashPassword, verifyPassword } from "./auth";
+import { requireSubscription, requireAuth, requireAdmin, hashPassword, verifyPassword } from "./auth";
 import { loginRateLimiter } from "./rate-limit";
 import { renderProductionPlanPrint } from "./production-plan-print";
 import { 
@@ -35,7 +36,17 @@ function logAuthError(operation: string, error: unknown): void {
   console.error(`[auth] ${operation} failed: ${detail}`);
 }
 
+const accessFields = z.object({
+  email: z.string().trim().email().max(254).or(z.literal("").transform(() => null)).nullable().optional(),
+  subscriptionStatus: z.enum(subscriptionStatuses).optional(),
+  subscriptionExpiresAt: z.string().datetime({ offset: true }).transform(value => new Date(value)).nullable().optional(),
+});
+
 export async function registerRoutes(app: Express): Promise<Server> {
+  app.use("/api", (req, res, next) => {
+    if (/^\/(auth|public)(\/|$)/i.test(req.path)) return next();
+    return requireSubscription(req, res, next);
+  });
   registerIngredientMergeRoutes(app);
   registerRecipeSharing(app);
 
@@ -68,7 +79,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           logAuthError("login session save", err);
           return res.status(500).json({ message: "Failed to save session" });
         }
-        const { password: _, ...safeUser } = user;
+        const { password: _, billingCustomerId: _billing, ...safeUser } = user;
         res.json(safeUser);
       });
     } catch (error) {
@@ -92,7 +103,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!user) {
         return res.status(401).json({ message: "User not found" });
       }
-      const { password: _, ...safeUser } = user;
+      const { password: _, billingCustomerId: _billing, ...safeUser } = user;
       res.json(safeUser);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch user" });
@@ -137,7 +148,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const updated = await storage.updateUser(userId, updates);
       if (!updated) return res.status(404).json({ message: "User not found" });
-      const { password: _, ...safeUser } = updated;
+      const { password: _, billingCustomerId: _billing, ...safeUser } = updated;
       res.json(safeUser);
     } catch (error) {
       res.status(500).json({ message: "Failed to update profile" });
@@ -148,7 +159,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/admin/users", requireAuth, requireAdmin, async (req, res) => {
     try {
       const allUsers = await storage.getAllUsers();
-      const safe = allUsers.map(({ password: _, ...u }) => u);
+      const safe = allUsers.map(({ password: _, billingCustomerId: _billing, ...u }) => u);
       res.json(safe);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch users" });
@@ -157,7 +168,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/admin/users", requireAuth, requireAdmin, async (req, res) => {
     try {
-       const { username, password, role, displayName, language } = req.body;
+      const access = accessFields.safeParse(req.body);
+      if (!access.success) return res.status(400).json({ message: "Invalid email, subscription status or expiry date" });
+      const { username, password, role, displayName, language } = req.body;
       if (!username || !password) {
         return res.status(400).json({ message: "Username and password are required" });
       }
@@ -169,8 +182,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(409).json({ message: "Username already taken" });
       }
       const hashed = await hashPassword(password);
-      const user = await storage.createUser({ username, password: hashed, role: role || "user", displayName: displayName || null, language: language || "pl" });
-      const { password: _, ...safeUser } = user;
+      const user = await storage.createUser({ ...access.data, username, password: hashed, role: role || "user", displayName: displayName || null, language: language || "pl" });
+      const { password: _, billingCustomerId: _billing, ...safeUser } = user;
       res.status(201).json(safeUser);
     } catch (error) {
       res.status(500).json({ message: "Failed to create user" });
@@ -180,8 +193,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put("/api/admin/users/:id", requireAuth, requireAdmin, async (req, res) => {
     try {
       const { id } = req.params;
+      const access = accessFields.safeParse(req.body);
+      if (!access.success) return res.status(400).json({ message: "Invalid email, subscription status or expiry date" });
       const { username, password, role, displayName, language } = req.body;
-      const updateData: any = {};
+      const updateData: any = { ...access.data };
       if (username) updateData.username = username;
       if (role) updateData.role = role;
       if (displayName !== undefined) updateData.displayName = displayName;
@@ -192,7 +207,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (password) updateData.password = await hashPassword(password);
       const updated = await storage.updateUser(id, updateData);
       if (!updated) return res.status(404).json({ message: "User not found" });
-      const { password: _, ...safeUser } = updated;
+      const { password: _, billingCustomerId: _billing, ...safeUser } = updated;
       res.json(safeUser);
     } catch (error) {
       res.status(500).json({ message: "Failed to update user" });
@@ -246,7 +261,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const recipes = await storage.getRecipes(id);
       const ingredientsList = await storage.getIngredients(id);
       const categoriesList = await storage.getCategories(id);
-      res.json({ user: { ...user, password: undefined }, recipes, ingredients: ingredientsList, categories: categoriesList });
+      res.json({ user: { ...user, password: undefined, billingCustomerId: undefined }, recipes, ingredients: ingredientsList, categories: categoriesList });
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch user data" });
     }

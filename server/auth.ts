@@ -1,3 +1,4 @@
+import { accessExpired } from "@shared/subscription";
 import { Request, Response, NextFunction } from "express";
 import bcrypt from "bcryptjs";
 import { storage } from "./storage";
@@ -38,4 +39,16 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction) {
 export async function getCurrentUser(req: Request): Promise<User | undefined> {
   if (!req.session?.userId) return undefined;
   return storage.getUser(req.session.userId);
+}
+
+// Check current database state even when a session predates an access change.
+export async function requireSubscription(req: Request, res: Response, next: NextFunction) {
+  if (!req.session?.userId) return res.status(401).json({ message: "Unauthorized" });
+  try {
+    const account = await storage.getUser(req.session.userId);
+    if (!account) return res.status(401).json({ message: "Unauthorized" });
+    req.session.userRole = account.role;
+    if (accessExpired(account)) return res.status(402).json({ code: "SUBSCRIPTION_EXPIRED" });
+    next();
+  } catch (error) { next(error); }
 }

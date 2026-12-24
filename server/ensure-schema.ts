@@ -30,6 +30,10 @@ export async function ensureRuntimeSchema(): Promise<void> {
       ON "session" ("expire")
     `);
     await migrationPool.query(`
+      ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "email" text;
+      ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "subscription_status" text NOT NULL DEFAULT 'active';
+      ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "subscription_expires_at" timestamp;
+      ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "billing_customer_id" text;
       ALTER TABLE "users"
       ADD COLUMN IF NOT EXISTS "language" text NOT NULL DEFAULT 'pl'
     `);

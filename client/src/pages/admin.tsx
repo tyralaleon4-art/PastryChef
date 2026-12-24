@@ -1,3 +1,6 @@
+import { addDays, addYears, endOfDay, format, parseISO } from "date-fns";
+import { accessExpired, type SubscriptionStatus } from "@shared/subscription";
+import type { User as AdminUser } from "@/hooks/use-auth";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -21,13 +24,10 @@ import { useI18n } from "@/i18n";
 import { enAiAdmin, plAiAdmin } from "@/i18n/ai-admin";
 import IngredientDuplicates from "@/components/ingredient-duplicates";
 
-interface AdminUser {
-  id: string;
-  username: string;
-  displayName: string | null;
-  role: string;
-  createdAt: string | null;
-}
+const statusLabels = {
+  pl: { trial: "Okres próbny", active: "Aktywna", expired: "Wygasła", canceled: "Anulowana" },
+  en: { trial: "Trial", active: "Active", expired: "Expired", canceled: "Canceled" },
+};
 
 interface UserData {
   user: AdminUser;
@@ -54,13 +54,26 @@ function UserFormDialog({ user, onClose }: { user?: AdminUser; onClose: () => vo
   const t = (key: string) => translations[key] as string;
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const initialExpiry = user?.subscriptionExpiresAt ? format(parseISO(user.subscriptionExpiresAt), "yyyy-MM-dd") : "";
+  const pl = language === "pl";
   const [form, setForm] = useState({
     username: user?.username || "",
     displayName: user?.displayName || "",
     password: "",
     role: user?.role || "user",
+    email: user?.email ?? "",
+    status: user?.subscriptionStatus ?? "active",
+    expiry: initialExpiry,
   });
   const [isLoading, setIsLoading] = useState(false);
+
+  function extend(trial: boolean) {
+    const today = new Date();
+    const current = parseISO(form.expiry);
+    const base = current > today ? current : today;
+    setForm(f => ({ ...f, status: trial ? "trial" : "active",
+      expiry: format(trial ? addDays(base, 30) : addYears(base, 1), "yyyy-MM-dd") }));
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,6 +83,10 @@ function UserFormDialog({ user, onClose }: { user?: AdminUser; onClose: () => vo
         username: form.username,
         displayName: form.displayName || null,
         role: form.role,
+        email: form.email.trim() || null,
+        subscriptionStatus: form.status,
+        subscriptionExpiresAt: initialExpiry === form.expiry ? user?.subscriptionExpiresAt ?? null
+          : form.expiry ? endOfDay(parseISO(form.expiry)).toISOString() : null,
       };
       if (form.password) payload.password = form.password;
 
@@ -137,6 +154,35 @@ function UserFormDialog({ user, onClose }: { user?: AdminUser; onClose: () => vo
           </SelectContent>
         </Select>
       </div>
+      <div className="space-y-1">
+        <Label htmlFor="account-email">E-mail</Label>
+        <Input id="account-email" type="email" maxLength={254} value={form.email}
+          onChange={e => setForm({ ...form, email: e.target.value })} />
+      </div>
+      <fieldset className="rounded-lg border bg-muted/40 p-3 space-y-3">
+        <legend className="px-1 font-semibold text-sm">{pl ? "Subskrypcja" : "Subscription"}</legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1">
+            <Label htmlFor="account-status">Status</Label>
+            <Select value={form.status} onValueChange={(status: SubscriptionStatus) => setForm({ ...form, status })}>
+              <SelectTrigger id="account-status"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {Object.entries(statusLabels[language]).map(([key, label]) =>
+                  (key !== "canceled" || user?.subscriptionStatus === "canceled") && <SelectItem key={key} value={key}>{label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1 min-w-0">
+            <Label htmlFor="account-expiry">{pl ? "Data wygaśnięcia" : "Expiry date"}</Label>
+            <Input id="account-expiry" type="date" value={form.expiry} max="9999-12-31" onChange={e => setForm({ ...form, expiry: e.target.value })} />
+          </div>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Button type="button" size="sm" variant="outline" onClick={() => extend(true)}>{pl ? "+30 dni (Beta / Trial)" : "+30 days (Beta / Trial)"}</Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => extend(false)}>{pl ? "+1 rok (Pełny dostęp)" : "+1 year (Full access)"}</Button>
+        </div>
+        <p className="text-xs text-muted-foreground">{pl ? "Pusta data oznacza brak terminu wygaśnięcia." : "Leave the date blank for no expiry."}</p>
+      </fieldset>
       <div className="flex gap-2 pt-2">
         <Button type="submit" className="flex-1" disabled={isLoading}>
           {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t("admin.saving")}</> : user ? t("admin.saveChanges") : t("admin.createUser")}
@@ -373,7 +419,7 @@ export default function Admin() {
               <DialogTrigger asChild>
                 <Button><Plus size={16} className="mr-2" />{t("admin.addUser")}</Button>
               </DialogTrigger>
-              <DialogContent>
+              <DialogContent className="max-h-[90dvh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>{t("admin.createNewUser")}</DialogTitle>
                 </DialogHeader>
@@ -439,7 +485,7 @@ export default function Admin() {
                   {users.map(u => (
                     <div
                       key={u.id}
-                      className="flex items-center justify-between p-4 rounded-lg border bg-card hover:bg-muted/30 transition-colors"
+                      className="flex flex-wrap gap-2 items-center justify-between p-4 rounded-lg border bg-card hover:bg-muted/30 transition-colors"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div className={`rounded-full p-2 ${u.role === "admin" ? "bg-accent/10" : "bg-primary/10"}`}>
@@ -456,7 +502,13 @@ export default function Admin() {
                                <span className="ml-2 text-xs text-muted-foreground">({t("admin.you")})</span>
                             )}
                           </p>
-                          <p className="text-sm text-muted-foreground">@{u.username}</p>
+                          <p className="text-sm text-muted-foreground truncate">@{u.username}</p>
+                          <div className="mt-1 flex items-center flex-wrap gap-2 text-xs text-muted-foreground">
+                            <Badge variant={accessExpired(u) ? "destructive" : "outline"}>
+                              {statusLabels[language][accessExpired(u) && u.subscriptionStatus !== "canceled" ? "expired" : u.subscriptionStatus]}
+                            </Badge>
+                            {u.subscriptionExpiresAt ? `${language === "pl" ? "Do" : "Until"} ${new Date(u.subscriptionExpiresAt).toLocaleDateString(language === "pl" ? "pl-PL" : "en-GB")}` : language === "pl" ? "Bezterminowo" : "No expiry"}
+                          </div>
                         </div>
                         <Badge variant={u.role === "admin" ? "default" : "secondary"} className="ml-2 hidden sm:inline-flex">
                            {u.role === "admin" ? t("admin.administrator") : t("admin.employee")}
@@ -517,7 +569,7 @@ export default function Admin() {
 
       {/* Edit Dialog */}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
              <DialogTitle>{t("admin.editUser")}</DialogTitle>
           </DialogHeader>

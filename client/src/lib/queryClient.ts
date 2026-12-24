@@ -3,6 +3,9 @@ import { QueryClient, QueryFunction } from "@tanstack/react-query";
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
     const text = (await res.text()) || res.statusText;
+    if (res.status === 402 && text.includes("SUBSCRIPTION_EXPIRED")) {
+      void queryClient.invalidateQueries({ queryKey: ["/api/auth/me"] });
+    }
     throw new Error(`${res.status}: ${text}`);
   }
 }

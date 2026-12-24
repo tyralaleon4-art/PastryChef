@@ -1,3 +1,4 @@
+import type { SubscriptionStatus } from "@shared/subscription";
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -5,6 +6,9 @@ import { apiRequest } from "@/lib/queryClient";
 export interface User {
   id: string;
   username: string;
+  email: string | null;
+  subscriptionStatus: SubscriptionStatus;
+  subscriptionExpiresAt: string | null;
   displayName: string | null;
   role: string;
   createdAt: string | null;
@@ -28,7 +32,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const { data: user, isLoading } = useQuery<User | null>({
     queryKey: ["/api/auth/me"],
     retry: false,
-    staleTime: 5 * 60 * 1000,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: query => query.state.data && query.state.data.role !== "admin" ? 60_000 : false,
   });
 
   const loginMutation = useMutation({

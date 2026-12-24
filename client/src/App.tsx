@@ -1,5 +1,6 @@
+import { accessExpired } from "@shared/subscription";
 import { Switch, Route } from "wouter";
-import { Component, ReactNode, Suspense, lazy } from "react";
+import { useState, useEffect, Component, ReactNode, Suspense, lazy } from "react";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -70,7 +71,21 @@ class ErrorBoundary extends Component<{ children: ReactNode }, EBState> {
 
 // ─── Protected Router ──────────────────────────────────────────────────────────
 function ProtectedRouter() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, logout } = useAuth();
+  const [, refresh] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const expires = user?.subscriptionExpiresAt;
+  useEffect(() => {
+    if (!expires) return;
+    let timer: number;
+    function schedule() {
+      const remaining = Date.parse(expires!) - Date.now();
+      if (remaining < 0) refresh(n => n + 1);
+      else if (Number.isFinite(remaining)) timer = window.setTimeout(schedule, Math.min(remaining + 1, 2_000_000_000));
+    }
+    schedule();
+    return () => clearTimeout(timer);
+  }, [expires]);
 
   if (isLoading) {
     return <PageLoader />;
@@ -82,6 +97,19 @@ function ProtectedRouter() {
         <Login />
       </Suspense>
     );
+  }
+
+  if (accessExpired(user)) {
+    const pl = user.language !== "en";
+    return <main className="min-h-screen login-bg grid place-items-center px-5 py-10">
+      <section className="w-full max-w-md rounded-2xl border bg-card p-7 sm:p-10 text-center shadow-sm space-y-5">
+        <img src="/logo-pastry-pro-dark.png" alt="" className="mx-auto size-14 rounded-xl" />
+        <h1 className="text-2xl font-bold tracking-tight">{pl ? "Twój dostęp do Pastry Pro wygasł" : "Your Pastry Pro access has expired"}</h1>
+        <p className="text-muted-foreground leading-relaxed">{pl ? "Wszystkie Twoje receptury są bezpiecznie zapisane. Skontaktuj się z nami, aby przedłużyć dostęp." : "All your recipes are safely stored. Contact us to renew your access."}</p>
+        <Button className="w-full" onClick={() => logout().catch(() => setFailed(true))}>{pl ? "Wyloguj się" : "Log out"}</Button>
+        {failed && <p role="alert">{pl ? "Nie udało się wylogować. Spróbuj ponownie." : "Could not log out. Please try again."}</p>}
+      </section>
+    </main>;
   }
 
   return (
