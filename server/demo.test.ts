@@ -47,7 +47,7 @@ test('demo: isolated data, restored sessions, pricing, read-only API and repeat 
       assert.equal((await call('recipes/private')).status,404);
       assert.equal((await call('admin/users')).status,403);
       for (const [method,path] of [['POST','recipes'],['PUT','auth/profile'],['PATCH','ingredients'],['DELETE','production-plans/1'],
-        ['POST','ai/fill-nutrition'],['POST','conversations'],['POST','auth/register'],['POST','categories']]) {
+        ['POST','ai/recipe-photo'],['POST','recipes/import-photo'],['POST','ai/fill-nutrition'],['POST','conversations'],['POST','auth/register'],['POST','categories']]) {
         const blocked = await call(path,method);
         assert.equal(blocked.status,403);
         assert.equal((await blocked.json()).code,'DEMO_READ_ONLY');

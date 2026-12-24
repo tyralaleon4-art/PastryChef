@@ -1,3 +1,4 @@
+import { PhotoImport } from "@/components/photo-import";
 import RecipeShare from "@/components/recipe-share";
 import { IngredientFilter } from "@/components/ingredient-filter";
 import { recipeIngredients, matchesRecipe } from "@/lib/recipe-analysis";
@@ -362,13 +363,16 @@ export default function Recipes() {
           title={t("recipes.title")}
           subtitle={`${t("recipes.subtitle")}${filteredRecipes.length !== recipes.length ? ` (${t("recipes.filteredCount", { filtered: filteredRecipes.length, total: recipes.length })})` : ` (${recipes.length})`}`}
           action={
-            <AddRecipeDialog
-              trigger={
-                <Button data-testid="button-add-recipe">
-                  <Plus size={16} className="mr-2" />{t("recipes.new")}
-                </Button>
-              }
-            />
+            <div className="flex gap-2 flex-wrap w-full">
+              <PhotoImport />
+              <AddRecipeDialog
+                trigger={
+                  <Button data-testid="button-add-recipe">
+                    <Plus size={16} className="mr-2" />{t("recipes.new")}
+                  </Button>
+                }
+              />
+            </div>
           }
         />
 

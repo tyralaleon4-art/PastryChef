@@ -1,3 +1,4 @@
+import { registerPhotoRecipes } from "./photo-recipe";
 import { expandRecipeToBaseIngredients, getRecipeBaseWeightGrams } from "@shared/recipeMetrics";
 import type { Express, Request, Response } from "express";
 import OpenAI from "openai";
@@ -13,6 +14,7 @@ const openai = new OpenAI({
 });
 
 export function registerAIRoutes(app: Express): void {
+  registerPhotoRecipes(app, openai);
   // AI ingredient info - auto-fill with price, allergens, etc.
   app.post("/api/ai/ingredient-info", requireAuth, aiRateLimiter, async (req: Request, res: Response) => {
     try {
