@@ -1,3 +1,4 @@
+import { runAI, aiError, AiError, meter } from "./ai-usage";
 import express, { type Express } from "express";
 import type OpenAI from "openai";
 import { createHash } from "node:crypto";
@@ -33,37 +34,52 @@ export function registerInvoices(app: Express, client: OpenAI) {
       const controller = new AbortController();
       res.once("close", () => controller.abort());
       try {
-        const result = await client.chat.completions.create(
-          {
-            model: "gpt-6-luna",
-            store: false,
-            max_completion_tokens: 14000,
-            response_format: { type: "json_object" },
-            messages: [
-              { role: "system", content: prompt },
+        const value = await runAI(
+          req.session.userId!,
+          "invoice",
+          photo,
+          async (track) => {
+            const result = await client.chat.completions.create(
               {
-                role: "user",
-                content: [
+                model: "gpt-6-luna",
+                store: false,
+                max_completion_tokens: 14000,
+                response_format: { type: "json_object" },
+                messages: [
+                  { role: "system", content: prompt },
                   {
-                    type: "image_url",
-                    image_url: {
-                      url: `data:image/jpeg;base64,${photo.toString("base64")}`,
-                      detail: "high",
-                    },
+                    role: "user",
+                    content: [
+                      {
+                        type: "image_url",
+                        image_url: {
+                          url: `data:image/jpeg;base64,${photo.toString("base64")}`,
+                          detail: "high",
+                        },
+                      },
+                    ],
                   },
                 ],
               },
-            ],
+              { timeout: 90000, maxRetries: 0, signal: controller.signal },
+            );
+            track(result);
+            const parsed = invoiceRead.safeParse(
+              JSON.parse(result.choices[0]?.message.content || "null"),
+            );
+            if (
+              !parsed.success ||
+              result.choices[0]?.finish_reason === "length"
+            )
+              throw new AiError(422, "AI_INVALID");
+            return parsed.data;
           },
-          { timeout: 90000, maxRetries: 0, signal: controller.signal },
+          undefined,
+          req.get("Idempotency-Key"),
         );
-        const parsed = invoiceRead.safeParse(
-          JSON.parse(result.choices[0]?.message.content || "null"),
-        );
-        if (!parsed.success || result.choices[0]?.finish_reason === "length")
-          return res.sendStatus(422);
-        res.json(parsed.data);
-      } catch {
+        res.json(value);
+      } catch (e) {
+        if (aiError(res, e)) return;
         if (!res.destroyed) res.sendStatus(502);
       }
     },

@@ -1,3 +1,4 @@
+import {AiUsage} from "@/components/ai-usage";
 import { MySubscription } from "@/components/subscription";
 import { Link, useSearch } from 'wouter';
 import { subscriptionInfo } from '@shared/subscription';
@@ -141,6 +142,7 @@ export default function Settings() {
             </CardContent>
           </Card>
 
+          {user&&!user.isDemo&&<AiUsage accountId={user.id}/>}
           <InstallAppDialog placement="settings" />
           {/* Profile */}
           <Card>

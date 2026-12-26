@@ -65,6 +65,7 @@ test("invoice: single read, private atomic confirmation, stale prices, replay, p
   t.after(() => pool.end());
   await db.transaction(async (tx) => {
     for (const table of [
+      "users","ai_limits","ai_events",
       "ingredients",
       "invoice_commits",
       "recipes",
@@ -77,6 +78,7 @@ test("invoice: single read, private atomic confirmation, stale prices, replay, p
           `CREATE TEMP TABLE ${table} (LIKE public.${table} INCLUDING ALL) ON COMMIT DROP`,
         ),
       );
+    await tx.execute(sql`INSERT INTO users(id,username,password) VALUES ('a','a','test')`);
     t.mock.method(db, "transaction", tx.transaction.bind(tx));
     t.mock.method(
       db.query.recipes,

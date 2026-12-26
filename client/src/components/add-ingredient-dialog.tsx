@@ -59,7 +59,7 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add",
   const [carbsPer100g, setCarbsPer100g] = useState("");
   const [fiberPer100g, setFiberPer100g] = useState("");
   const { toast } = useToast();
-  const { t } = useI18n();
+  const { t,language } = useI18n();
   const queryClient = useQueryClient();
   const unit = mode === "edit" && ingredient ? ingredient.unit : "kg";
   const similarityInput = JSON.stringify({
@@ -163,7 +163,7 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add",
     } catch (error) {
       toast({
         title: t("ingredients.aiError"),
-        description: t("ingredientForm.aiFailed"),
+        description: String(error).includes("429:")?(language==="pl"?"Limit AI osiągnięty. Sprawdź ustawienia konta.":"AI limit reached. Check account settings."):t("ingredientForm.aiFailed"),
         variant: "destructive",
       });
     } finally {

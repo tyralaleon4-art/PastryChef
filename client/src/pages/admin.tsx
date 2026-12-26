@@ -1,3 +1,4 @@
+import {AdminAI} from "@/components/ai-usage";
 import { SubscriptionInbox } from "@/components/subscription-contact";
 import { PasswordInput } from "@/components/password-input";
 import { addDays, addYears, endOfDay, format, parseISO } from "date-fns";
@@ -434,6 +435,7 @@ export default function Admin() {
 
         <div className="p-4 md:p-6 space-y-6">
           <SubscriptionInbox users={users} edit={u=>{setEditUser(u);setEditOpen(true)}} pl={language==="pl"}/>
+          <AdminAI users={users}/>
           <IngredientDuplicates />
           {/* Stats */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

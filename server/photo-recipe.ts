@@ -1,3 +1,4 @@
+import { runAI, aiError, AiError, meter } from "./ai-usage";
 import express, { type Express } from "express";
 import type OpenAI from "openai";
 import { eq, sql } from "drizzle-orm";
@@ -8,7 +9,12 @@ import { normalizeIngredientText as key } from "@shared/ingredient-similarity";
 import { requireAuth } from "./auth";
 import { aiRateLimiter } from "./rate-limit";
 
-export async function readRecipe(client: OpenAI, photo: Buffer, signal?: AbortSignal) {
+export async function readRecipe(
+  client: OpenAI,
+  photo: Buffer,
+  signal?: AbortSignal,
+  track?: (result: Parameters<typeof meter>[0]) => void,
+) {
   const response = await client.chat.completions.create(
     {
       model: "gpt-6-luna",
@@ -36,6 +42,8 @@ export async function readRecipe(client: OpenAI, photo: Buffer, signal?: AbortSi
     },
     { timeout: 60000, maxRetries: 0, signal },
   );
+  track?.(response);
+  if (response.choices[0]?.finish_reason === "length") return null;
   const parsed = photoRead.safeParse(
     JSON.parse(response.choices[0]?.message.content || "null"),
   );
@@ -61,11 +69,23 @@ export function registerPhotoRecipes(app: Express, client: OpenAI) {
       )
         return res.sendStatus(415);
       try {
-        const ctrl=new AbortController(); res.once("close",()=>ctrl.abort());
-        const result = await readRecipe(client, photo,ctrl.signal);
-        if (!result) return res.sendStatus(422);
-        res.json(result);
-      } catch {
+        const ctrl = new AbortController();
+        res.once("close", () => ctrl.abort());
+        const value = await runAI(
+          req.session.userId!,
+          "recipe",
+          photo,
+          async (track) => {
+            const result = await readRecipe(client, photo, ctrl.signal, track);
+            if (!result) throw new AiError(422, "AI_INVALID");
+            return result;
+          },
+          undefined,
+          req.get("Idempotency-Key"),
+        );
+        res.json(value);
+      } catch (e) {
+        if (aiError(res, e) || res.destroyed) return;
         res.sendStatus(502);
       }
     },

@@ -56,17 +56,17 @@ export default function Ingredients() {
   const fillNutrition = useMutation({
     mutationFn: async () => {
       const res = await apiRequest("POST", "/api/ai/fill-nutrition");
-      return res.json() as Promise<{ updated: number; total: number; errors: string[] }>;
+      return res.json() as Promise<{ updated: number; total: number; limited?:boolean; errors: string[] }>;
     },
     onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["/api/ingredients"] });
-      setNutritionDone(true);
+      setNutritionDone(result.updated===result.total);
       if (result.total === 0) {
           toast({ title: t("ingredients.nutritionComplete") });
       } else {
         toast({
           title: t("ingredients.nutritionUpdated", { updated: result.updated, total: result.total }),
-          description: result.errors.length > 0 ? t("ingredients.nutritionErrors", { errors: `${result.errors.slice(0, 3).join(", ")}${result.errors.length > 3 ? "…" : ""}` }) : undefined,
+          description: result.limited?(language==="pl"?"Osiągnięto limit AI. Sprawdź ustawienia konta.":"AI limit reached. Check account settings."):result.errors.length > 0 ? t("ingredients.nutritionErrors", { errors: `${result.errors.slice(0, 3).join(", ")}${result.errors.length > 3 ? "…" : ""}` }) : undefined,
         });
       }
     },

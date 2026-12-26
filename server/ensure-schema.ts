@@ -64,6 +64,15 @@ export async function ensureRuntimeSchema(): Promise<void> {
       );
     `);
     await migrationPool.query(`ALTER TABLE recipes ADD COLUMN IF NOT EXISTS servings integer`);
+    await migrationPool.query(`
+      CREATE TABLE IF NOT EXISTS ai_limits (user_id varchar NOT NULL REFERENCES users(id) ON DELETE CASCADE, plan text NOT NULL, limits jsonb NOT NULL, PRIMARY KEY(user_id,plan));
+      CREATE TABLE IF NOT EXISTS ai_events (id varchar PRIMARY KEY,user_id varchar NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        period text NOT NULL,kind text NOT NULL,fingerprint text NOT NULL,status text NOT NULL,started timestamptz NOT NULL DEFAULT now(),
+        model text,input integer,cached integer,output integer,usd numeric(16,9));
+      ALTER TABLE ai_events ADD COLUMN IF NOT EXISTS request_key text;
+      CREATE INDEX IF NOT EXISTS ai_usage_owner ON ai_events(user_id,period,kind);
+      CREATE INDEX IF NOT EXISTS ai_retry ON ai_events(user_id,kind,fingerprint);
+    `);
     // Only Render's external database needs this compatibility step. Managed
     // databases receive the Drizzle schema separately.
     const host = new URL(connectionString).hostname;

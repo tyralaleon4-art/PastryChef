@@ -1,3 +1,4 @@
+import {toast} from "@/hooks/use-toast";
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
@@ -36,6 +37,7 @@ export default function AIChatPage() {
   const [streamingText, setStreamingText] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false);
+  const retry = useRef<{text:string;id:string;key:string}>();
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const { data: conversations = [], refetch: refetchConversations } = useQuery<Conversation[]>({
@@ -85,63 +87,44 @@ export default function AIChatPage() {
     setNewMessage("");
 
     try {
+      if(retry.current?.text!==userMessage||retry.current.id!==selectedConversationId)retry.current={text:userMessage,id:selectedConversationId,key:crypto.randomUUID()};
       const response = await fetch("/api/ai/recipe-chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          message: userMessage,
-          conversationHistory: messages.map((m: Message) => ({
-            role: m.role,
-            content: m.content
-          }))
-        }),
+        headers: { "Content-Type": "application/json", "Idempotency-Key": retry.current.key },
+        body: JSON.stringify({ message: userMessage, conversationId:selectedConversationId }),
       });
-
-      if (!response.ok) throw new Error("Failed to send message");
-      
-      await fetch(`/api/conversations/${selectedConversationId}/messages`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: userMessage }),
-      }).catch(() => {});
-
-      const reader = response.body?.getReader();
+      if(response.status===409){
+        await queryClient.refetchQueries({queryKey:["/api/conversations",selectedConversationId]});
+        toast({title:language==='pl'?'Wiadomość już wysłana. Sprawdź historię.':'Already sent. Check conversation history.'});
+        return;
+      }
+      if (!response.ok) throw new Error(String(response.status));
+      const reader = response.body?.pipeThrough(new TextDecoderStream()).getReader();
       if (!reader) throw new Error("No response body");
-
-      const decoder = new TextDecoder();
-      let fullText = "";
-
+      let buffer = "", complete=false;
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
-
-        const chunk = decoder.decode(value);
-        const lines = chunk.split("\n");
-
+        const lines = (buffer+value).split("\n");
+        buffer=lines.pop()??'';
         for (const line of lines) {
-          if (line.startsWith("data: ")) {
-            try {
-              const json = JSON.parse(line.slice(6));
-              if (json.content) {
-                fullText += json.content;
-                setStreamingText(fullText);
-              }
-              if (json.done) {
-                setStreamingText("");
-              }
-            } catch {
-              // ignore
-            }
-          }
+          if (!line.startsWith('data: ')) continue;
+          const json = JSON.parse(line.slice(6));
+          if(json.error)throw new Error('AI_ERROR');
+          if(json.content)setStreamingText(text=>text+json.content);
+          if(json.done)complete=true;
         }
       }
-
+      if(!complete)throw new Error('AI_ERROR');
+      retry.current=undefined;
       queryClient.refetchQueries({
         queryKey: ["/api/conversations", selectedConversationId],
       });
     } catch (error) {
-      console.error("Error sending message:", error);
+      setNewMessage(userMessage);
+      toast({variant:'destructive',title:error instanceof Error&&error.message==='429'?(language==='pl'?'Limit AI osiągnięty. Sprawdź ustawienia konta.':'AI limit reached. Check your account settings.'):(language==='pl'?'Nie udało się uzyskać odpowiedzi':'No response received')});
     } finally {
+      setStreamingText("");
       setIsLoading(false);
     }
   };

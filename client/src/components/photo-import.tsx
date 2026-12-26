@@ -162,6 +162,7 @@ export function PhotoPanel({
 function PhotoPicker(props: Props) {
   const { pl, invoice } = props;
   const kind = invoice ? "invoice" : "recipe";
+  const readId=useRef("");
   const started = useRef(0);
   const [photo, setPhoto] = useState<Blob>();
   const [preview, setPreview] = useState("");
@@ -187,6 +188,7 @@ function PhotoPicker(props: Props) {
     input.value = "";
     setError("");
     setBusy(true);
+    readId.current=crypto.randomUUID();
     setPhoto(undefined);
     setPreview("");
     try {
@@ -210,6 +212,7 @@ function PhotoPicker(props: Props) {
     try {
       const res = await fetch(`/api/ai/${kind}-photo`, {
         method: "POST",
+        headers:{"Idempotency-Key":readId.current},
         body: photo,
         signal: ctrl.signal,
       });
@@ -225,6 +228,7 @@ function PhotoPicker(props: Props) {
             ? "Nie rozpoznano przepisu. Zrób ostrzejsze zdjęcie całej strony."
             : "No readable recipe. Try a clearer photo of the full page.",
         );
+      if(res.status===409)return setError(pl?"To zdjęcie już wysłano. Ponów za chwilę lub wybierz plik ponownie.":"Photo already submitted. Retry shortly or reselect the file.");
       if (res.status === 429)
         return setError(
           pl

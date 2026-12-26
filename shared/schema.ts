@@ -450,3 +450,14 @@ export const invoiceCommits = pgTable('invoice_commits', {
  userId:varchar('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
  requestId:varchar('request_id').notNull(),fingerprint:text('fingerprint').notNull(),
 }, t=>[primaryKey({columns:[t.userId,t.requestId]})]);
+
+export const aiLimits=pgTable('ai_limits',{
+ userId:varchar('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
+ plan:text('plan').notNull(),limits:jsonb('limits').notNull(),
+},t=>[primaryKey({columns:[t.userId,t.plan]})]);
+export const aiEvents=pgTable('ai_events',{
+ id:varchar('id').primaryKey(),userId:varchar('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
+ requestKey:text('request_key'),period:text('period').notNull(),kind:text('kind').notNull(),fingerprint:text('fingerprint').notNull(),status:text('status').notNull(),
+ started:timestamp('started',{withTimezone:true}).notNull().defaultNow(),
+ model:text('model'),input:integer('input'),cached:integer('cached'),output:integer('output'),usd:decimal('usd',{precision:16,scale:9}),
+},t=>[index('ai_usage_owner').on(t.userId,t.period,t.kind),index('ai_retry').on(t.userId,t.kind,t.fingerprint)]);

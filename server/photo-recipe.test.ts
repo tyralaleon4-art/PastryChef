@@ -15,6 +15,7 @@ test("photo: read-only draft, failures, confirmation, atomic save, ownership, du
   t.after(() => pool.end());
   await db.transaction(async (tx) => {
     for (const table of [
+      "users","ai_limits","ai_events",
       "recipes",
       "ingredients",
       "recipe_ingredients",
@@ -27,6 +28,7 @@ test("photo: read-only draft, failures, confirmation, atomic save, ownership, du
         ),
       );
     }
+    await tx.execute(sql`INSERT INTO users(id,username,password) VALUES ('a','a','test')`);
     t.mock.method(db, "transaction", tx.transaction.bind(tx));
     t.mock.method(
       db.query.recipes,
