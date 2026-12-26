@@ -8,10 +8,10 @@ import { normalizeIngredientText as key } from "@shared/ingredient-similarity";
 import { requireAuth } from "./auth";
 import { aiRateLimiter } from "./rate-limit";
 
-export async function readRecipe(client: OpenAI, photo: Buffer) {
+export async function readRecipe(client: OpenAI, photo: Buffer, signal?: AbortSignal) {
   const response = await client.chat.completions.create(
     {
-      model: "gpt-6.1-sol",
+      model: "gpt-6-luna",
       store: false,
       max_completion_tokens: 6000,
       response_format: { type: "json_object" },
@@ -34,7 +34,7 @@ export async function readRecipe(client: OpenAI, photo: Buffer) {
         },
       ],
     },
-    { timeout: 60000, maxRetries: 0 },
+    { timeout: 60000, maxRetries: 0, signal },
   );
   const parsed = photoRead.safeParse(
     JSON.parse(response.choices[0]?.message.content || "null"),
@@ -61,7 +61,8 @@ export function registerPhotoRecipes(app: Express, client: OpenAI) {
       )
         return res.sendStatus(415);
       try {
-        const result = await readRecipe(client, photo);
+        const ctrl=new AbortController(); res.once("close",()=>ctrl.abort());
+        const result = await readRecipe(client, photo,ctrl.signal);
         if (!result) return res.sendStatus(422);
         res.json(result);
       } catch {

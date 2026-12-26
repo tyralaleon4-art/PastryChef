@@ -111,8 +111,9 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add",
 
     setIsAILoading(true);
     try {
-      const response = await apiRequest("POST", "/api/ai/ingredient-info", { name: name.trim() });
-      const data = await response.json();
+      const start=performance.now();
+      const data=await queryClient.fetchQuery({queryKey:["ingredient-info",name.trim().toLowerCase()],staleTime:300000,queryFn:async()=> (await apiRequest("POST", "/api/ai/ingredient-info", { name: name.trim() })).json()});
+      requestAnimationFrame(()=>performance.measure("ingredient-info-to-form",{start}));
       
       if (data.pricePerKg) {
         setCostPerUnit(String(data.pricePerKg));

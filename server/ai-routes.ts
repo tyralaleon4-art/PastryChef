@@ -1,3 +1,4 @@
+import { registerInvoices } from "./invoice";
 import { registerPhotoRecipes } from "./photo-recipe";
 import { expandRecipeToBaseIngredients, getRecipeBaseWeightGrams } from "@shared/recipeMetrics";
 import type { Express, Request, Response } from "express";
@@ -15,6 +16,7 @@ const openai = new OpenAI({
 
 export function registerAIRoutes(app: Express): void {
   registerPhotoRecipes(app, openai);
+  registerInvoices(app, openai);
   // AI ingredient info - auto-fill with price, allergens, etc.
   app.post("/api/ai/ingredient-info", requireAuth, aiRateLimiter, async (req: Request, res: Response) => {
     try {
@@ -25,7 +27,7 @@ export function registerAIRoutes(app: Express): void {
       }
 
       const response = await openai.chat.completions.create({
-        model: "gpt-4o-mini",
+        model: "gpt-6-luna", store:false,
         messages: [
           {
             role: "system",
@@ -58,7 +60,7 @@ Zwróć JSON:
           }
         ],
         response_format: { type: "json_object" },
-        max_tokens: 500,
+        max_completion_tokens: 800,
       });
 
       const content = response.choices[0]?.message?.content || "{}";
@@ -66,7 +68,7 @@ Zwróć JSON:
       
       res.json(ingredientInfo);
     } catch (error) {
-      console.error("Error getting AI ingredient info:", error);
+
       res.status(500).json({ error: "Failed to get ingredient info" });
     }
   });

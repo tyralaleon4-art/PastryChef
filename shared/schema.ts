@@ -442,3 +442,9 @@ export const subscriptionRequests = pgTable('subscription_requests', {
   reply: text('reply'),
   createdAt: timestamp('created_at',{withTimezone:true}).notNull().defaultNow(),
 });
+
+// Idempotency only. No invoice images, extracted text or supplier data.
+export const invoiceCommits = pgTable('invoice_commits', {
+ userId:varchar('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
+ requestId:varchar('request_id').notNull(),fingerprint:text('fingerprint').notNull(),
+}, t=>[primaryKey({columns:[t.userId,t.requestId]})]);

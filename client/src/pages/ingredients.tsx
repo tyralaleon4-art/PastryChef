@@ -1,3 +1,5 @@
+import {InvoiceImpact} from "@/components/invoice-impact";
+import {PhotoImport} from "@/components/photo-import";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
@@ -19,6 +21,7 @@ import { useI18n } from "@/i18n";
 import type { IngredientWithStock } from "@shared/schema";
 
 export default function Ingredients() {
+  const [impact,setImpact]=useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [selectedExistingId, setSelectedExistingId] = useState<string | null>(null);
   const [dietaryFilters, setDietaryFilters] = useState({
@@ -111,6 +114,7 @@ export default function Ingredients() {
           subtitle={t("ingredients.subtitle")}
           action={
             <div className="flex flex-wrap items-center gap-2">
+              <PhotoImport invoice onImported={setImpact} />
               <IngredientCategoryDialog trigger={<Button variant="outline" data-testid="button-manage-ingredient-categories"><FolderCog size={16} className="mr-2" /><span className="hidden sm:inline">{t("ingredientCategories.manage")}</span><span className="sm:hidden">{t("ingredientCategories.categories")}</span></Button>} />
               <Button
                 variant="outline"
@@ -132,6 +136,7 @@ export default function Ingredients() {
         />
         
         <div className="p-4 md:p-6">
+          {impact.length>0&&<InvoiceImpact ids={impact} close={()=>setImpact([])}/>}
           {/* Search and Filter */}
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between mb-6 gap-4">
             <div className="flex flex-col md:flex-row md:items-center space-y-3 md:space-y-0 md:space-x-3 flex-1">

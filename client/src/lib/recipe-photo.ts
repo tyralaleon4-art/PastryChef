@@ -1,5 +1,5 @@
 // Drawing a decoded photo respects EXIF orientation and strips camera metadata.
-export async function preparePhoto(file: File) {
+export async function preparePhoto(file: File, invoice = false) {
   if (file.size > 25 * 1024 * 1024) throw new Error("size");
   if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type))
     throw new Error("format");
@@ -9,16 +9,18 @@ export async function preparePhoto(file: File) {
     await image.decode();
     const scale = Math.min(
       1,
-      2000 / Math.max(image.naturalWidth, image.naturalHeight),
+      (invoice ? 2400 : 2000) /
+        Math.max(image.naturalWidth, image.naturalHeight),
     );
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(image.naturalWidth * scale);
     canvas.height = Math.round(image.naturalHeight * scale);
     const ctx = canvas.getContext("2d")!;
+    ctx.imageSmoothingQuality = "high";
     ctx.fillStyle = "white";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-    for (const quality of [0.9, 0.72, 0.55]) {
+    for (const quality of [invoice ? 0.9 : 0.83, 0.74, 0.62]) {
       const blob = await new Promise<Blob | null>((resolve) =>
         canvas.toBlob(resolve, "image/jpeg", quality),
       );
