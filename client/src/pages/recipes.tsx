@@ -198,7 +198,7 @@ function RecipePreviewSheet({
           )}
 
           {/* Suggested Pricing, Food Cost & VAT */}
-          <RecipePricingSection totalCost={totalCost} defaultPortions={recipe.servings || 1} />
+          <RecipePricingSection recipeId={recipe.id} totalCost={totalCost} defaultPortions={recipe.servings || 1} />
 
           {/* Instructions */}
           {instructions.length > 0 && (

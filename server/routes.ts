@@ -1,3 +1,4 @@
+import {registerFirstSteps} from "./first-steps";
 import {registerStudio,studioFor} from "./studio";
 import {registerOwner,changeAccess} from "./owner";
 import {db} from "./db";
@@ -64,6 +65,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   registerOwner(app);
   registerStudio(app);
+  registerFirstSteps(app);
   registerIngredientMergeRoutes(app);
   registerRecipeSharing(app);
   registerRecipeProtection(app);

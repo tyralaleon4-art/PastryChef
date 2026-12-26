@@ -71,6 +71,7 @@ export async function ensureRuntimeSchema(): Promise<void> {
     `);
     await migrationPool.query(`ALTER TABLE recipes ADD COLUMN IF NOT EXISTS servings integer`);
     await migrationPool.query(`
+      CREATE TABLE IF NOT EXISTS setup_flags(user_id varchar NOT NULL REFERENCES users(id) ON DELETE CASCADE,flag text NOT NULL,PRIMARY KEY(user_id,flag));
       CREATE TABLE IF NOT EXISTS studios(user_id varchar PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,settings jsonb NOT NULL);
       CREATE TABLE IF NOT EXISTS ai_limits (user_id varchar NOT NULL REFERENCES users(id) ON DELETE CASCADE, plan text NOT NULL, limits jsonb NOT NULL, PRIMARY KEY(user_id,plan));
       CREATE TABLE IF NOT EXISTS ai_events (id varchar PRIMARY KEY,user_id varchar NOT NULL REFERENCES users(id) ON DELETE CASCADE,

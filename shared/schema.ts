@@ -479,3 +479,8 @@ export const studios=pgTable('studios',{
  userId:varchar('user_id').primaryKey().references(()=>users.id,{onDelete:'cascade'}),
  settings:jsonb('settings').$type<import('./studio').Studio>().notNull(),
 });
+
+export const setupFlags=pgTable('setup_flags',{
+ userId:varchar('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
+ flag:text('flag').notNull(),
+},t=>[primaryKey({columns:[t.userId,t.flag]})]);

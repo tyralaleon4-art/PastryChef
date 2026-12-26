@@ -1,3 +1,4 @@
+import { useFirstSteps } from "@/hooks/use-first-steps";
 import { Button } from "./ui/button";
 import { useStudio } from "./studio";
 import { portionQuantity } from "@shared/portions";
@@ -16,6 +17,7 @@ import { calculatePricing } from "@shared/recipeMetrics";
 import { useI18n } from "@/i18n";
 
 interface RecipePricingSectionProps {
+  recipeId: string;
   totalCost: number;
   scaledPortions?: number;
   manualValue?: string;
@@ -24,6 +26,7 @@ interface RecipePricingSectionProps {
 }
 
 export default function RecipePricingSection({
+  recipeId,
   totalCost,
   scaledPortions,
   manualValue,
@@ -34,6 +37,7 @@ export default function RecipePricingSection({
   const isPl = language === "pl";
   const [targetFoodCost, setTargetFoodCost] = useState("25");
   const studio = useStudio();
+  const setup = useFirstSteps();
   const [mode, setMode] = useState<string>();
   const [manualMargin, setMargin] = useState<string>();
   const [manualRate, setRate] = useState<string>();
@@ -359,6 +363,45 @@ export default function RecipePricingSection({
               </tbody>
             </table>
           </div>
+          {setup.enabled &&
+            setup.query.data &&
+            !setup.query.data.hidden &&
+            (setup.query.data.quote ? (
+              setup.update.isSuccess && (
+                <p role="status">
+                  {isPl
+                    ? "Pierwsza wycena wykonana."
+                    : "First calculation complete."}
+                </p>
+              )
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full whitespace-normal h-auto min-h-11"
+                disabled={
+                  setup.update.isPending ||
+                  !studio.data ||
+                  studio.isError ||
+                  !(
+                    portions > 0 &&
+                    totalCost > 0 &&
+                    pricing.suggestedNetTotal > 0
+                  )
+                }
+                onClick={() =>
+                  setup.update.mutate({
+                    action: "quote",
+                    id: recipeId,
+                    net: pricing.suggestedNetTotal,
+                  })
+                }
+              >
+                {isPl
+                  ? "Potwierdź pierwszą wycenę"
+                  : "Confirm first calculation"}
+              </Button>
+            ))}
         </>
       )}
     </div>

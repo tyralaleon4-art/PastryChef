@@ -896,6 +896,7 @@ export default function RecipeScaleDialog({
 
             {/* Food Cost & VAT Pricing Calculator for Scaled Recipe */}
             <RecipePricingSection
+              recipeId={selectedRecipeId}
               key={selectedRecipeId}
               scaledPortions={pricedPortions}
               manualValue={pricingOverride}

@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import {FirstSteps} from "@/components/first-steps";
+import { useMemo, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import Sidebar from "@/components/layout/sidebar";
@@ -15,6 +16,7 @@ import { useI18n } from "@/i18n";
 
 export default function Dashboard() {
   const { t, language } = useI18n();
+  const newRecipe = useRef<HTMLButtonElement>(null);
   const isPl = language === "pl";
   const { data: stats } = useQuery<{
     totalRecipes: number;
@@ -35,15 +37,16 @@ export default function Dashboard() {
     <div className="flex h-screen overflow-hidden">
       <Sidebar />
 
-      <main className="flex-1 overflow-y-auto pb-16 md:pb-0 bg-background">
+      <main className="min-w-0 flex-1 overflow-y-auto pb-16 md:pb-0 bg-background">
         <Header title={t("dashboard.title")} subtitle={t("dashboard.subtitle")} />
 
         <div className="p-4 md:p-6 space-y-5">
+          <FirstSteps recipes={recipes} createRecipe={() => newRecipe.current?.click()} />
           {/* Quick Actions Bar */}
           <div className="flex flex-wrap gap-2.5" data-testid="dashboard-quick-actions">
             <AddRecipeDialog
               trigger={
-                <Button className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground" data-testid="quick-action-new-recipe">
+                <Button className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground" ref={newRecipe} data-testid="quick-action-new-recipe">
                   <Plus size={16} />
                   {isPl ? "Nowy przepis" : "New recipe"}
                 </Button>
