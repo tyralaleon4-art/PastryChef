@@ -4,6 +4,7 @@ export const recipeDraft = z.object({
   name: z.string(),
   description: z.string(),
   categoryId: z.string(),
+  servings: z.string().max(7).optional(),
   totalYieldGrams: z.string(),
   isVegan: z.boolean(),
   isGlutenFree: z.boolean(),

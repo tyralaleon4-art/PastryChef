@@ -1,3 +1,4 @@
+import { maxPortions } from "./portions";
 import { subscriptionStatuses } from "./subscription";
 import { sql, relations } from "drizzle-orm";
 import { pgTable, primaryKey, text, varchar, integer, decimal, timestamp, json, jsonb, boolean, index, uniqueIndex } from "drizzle-orm/pg-core";
@@ -91,6 +92,7 @@ export const recipes = pgTable("recipes", {
   publicShareToken: text("public_share_token"),
   isActive: boolean("is_active").default(true),
   // Recipe scaling metadata
+  servings: integer("servings"),
   totalYieldGrams: decimal("total_yield_grams", { precision: 10, scale: 2 }), // Fallback for scaling when ingredient metadata is missing (optional)
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -320,6 +322,7 @@ export const insertIngredientSchema = createInsertSchema(ingredients, {
 });
 
 export const insertRecipeSchema = createInsertSchema(recipes, {
+  servings: z.number().int().positive().max(maxPortions).nullable().optional(),
   instructions: z.array(z.string()).default([]),
   allergens: z.array(z.string()).default([])
 }).omit({
@@ -417,7 +420,6 @@ export type RecipeWithDetails = Recipe & {
   category: Category | null;
   recipeIngredients: (RecipeIngredient & { ingredient: Ingredient })[];
   recipeSubrecipes?: RecipeSubrecipeWithChild[];
-  servings?: number | null;
   calories?: number | null;
   protein?: number | null;
   fat?: number | null;

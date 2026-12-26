@@ -63,6 +63,7 @@ export async function ensureRuntimeSchema(): Promise<void> {
         "unit" text NOT NULL DEFAULT 'g'
       );
     `);
+    await migrationPool.query(`ALTER TABLE recipes ADD COLUMN IF NOT EXISTS servings integer`);
     // Only Render's external database needs this compatibility step. Managed
     // databases receive the Drizzle schema separately.
     const host = new URL(connectionString).hostname;

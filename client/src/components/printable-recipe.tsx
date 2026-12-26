@@ -1,3 +1,4 @@
+import { portionQuantity } from "@shared/portions";
 import { forwardRef } from "react";
 import type { RecipeWithDetails } from "@shared/schema";
 import { PRINT_CSS } from "@shared/printTheme";
@@ -25,6 +26,8 @@ interface PrintableRecipeProps {
   author: string;
   language: string;
   scaledIngredients: PrintableIngredient[];
+  targetPortions?: number;
+  preciseQuantities?: boolean;
   scaleFactor: number;
   totalCost: number;
   /** Aggregated over ingredients and sub-recipes. */
@@ -39,6 +42,7 @@ const PrintableRecipe = forwardRef<HTMLDivElement, PrintableRecipeProps>(({
   author,
   language,
   scaledIngredients,
+  targetPortions, preciseQuantities,
   scaleFactor,
   totalCost,
   allergens,
@@ -114,7 +118,7 @@ const PrintableRecipe = forwardRef<HTMLDivElement, PrintableRecipeProps>(({
   const totalWeight = scaledIngredients.reduce((sum, ing) => sum + ing.weightGrams, 0);
   const costPerKg = totalWeight > 0 ? totalCost / (totalWeight / 1000) : 0;
   const yieldGrams = Number(recipe.totalYieldGrams || 0) * scaleFactor;
-  const portions = Number(recipe.servings || 0) * scaleFactor;
+  const portions = targetPortions ?? Number(recipe.servings || 0) * scaleFactor;
 
   const unitLabel = (unit: string) =>
     unit === "portions" ? labels.portionsUnit : unit === "pcs" || unit === "szt" ? labels.piecesUnit : unit;
@@ -156,7 +160,7 @@ const PrintableRecipe = forwardRef<HTMLDivElement, PrintableRecipeProps>(({
           <div className="pp-kpi-value">{yieldGrams > 0 ? `${yieldGrams.toFixed(0)} g` : "—"}</div>
           <div className="pp-kpi-note">
             {portions > 0
-              ? `${portions.toFixed(portions % 1 === 0 ? 0 : 1)} ${labels.portions}`
+              ? `${portionQuantity(portions)} ${labels.portions}`
               : yieldGrams > 0 ? "" : labels.unspecified}
           </div>
         </div>
@@ -197,7 +201,7 @@ const PrintableRecipe = forwardRef<HTMLDivElement, PrintableRecipeProps>(({
                   {ing.ingredientName}
                   {ing.isSubrecipe && <span className="pp-muted"> ({labels.subrecipe})</span>}
                 </td>
-                <td className="pp-num">{formatQuantity(ing.scaledQuantity, ing.scaledUnit)} {unitLabel(ing.scaledUnit)}</td>
+                <td className="pp-num">{preciseQuantities ? portionQuantity(ing.scaledQuantity) : formatQuantity(ing.scaledQuantity, ing.scaledUnit)} {unitLabel(ing.scaledUnit)}</td>
                 <td className="pp-num">
                   {(totalWeight > 0 ? (ing.weightGrams / totalWeight) * 100 : 0).toFixed(1)}%
                 </td>

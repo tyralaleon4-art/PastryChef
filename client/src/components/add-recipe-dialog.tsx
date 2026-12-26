@@ -1,3 +1,4 @@
+import { portionCount } from "@shared/portions";
 import { useRecipeDraft } from "@/hooks/use-recipe-draft";
 import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -47,6 +48,8 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
   const [isGlutenFree, setIsGlutenFree] = useState(false);
   const [isLactoseFree, setIsLactoseFree] = useState(false);
   // Recipe scaling metadata
+  const [servings, setServings] = useState("");
+  const invalidPortions = servings !== "" && !portionCount(servings);
   const [totalYieldGrams, setTotalYieldGrams] = useState("");
   const [instructions, setInstructions] = useState<string[]>([]);
   const [recipeIngredients, setRecipeIngredients] = useState<RecipeIngredientItem[]>([]);
@@ -84,6 +87,7 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
       setIsVegan(recipe.isVegan || false);
       setIsGlutenFree(recipe.isGlutenFree || false);
       setIsLactoseFree(recipe.isLactoseFree || false);
+      setServings(recipe.servings ? String(recipe.servings) : "");
       setTotalYieldGrams(recipe.totalYieldGrams || "");
       setInstructions(recipe.instructions || []);
       setRecipeIngredients(
@@ -106,9 +110,10 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
   }, [open, recipe?.id, mode]);
 
   const draft = useRecipeDraft(open, recipe?.id || "new", {
-    name,description,categoryId,totalYieldGrams,isVegan,isGlutenFree,isLactoseFree,instructions,recipeIngredients,recipeSubrecipes,
+    name,description,categoryId,totalYieldGrams,servings,isVegan,isGlutenFree,isLactoseFree,instructions,recipeIngredients,recipeSubrecipes,
   }, d => {
     setName(d.name); setDescription(d.description); setCategoryId(d.categoryId);
+    setServings(d.servings ?? (recipe?.servings ? String(recipe.servings) : ""));
     setTotalYieldGrams(d.totalYieldGrams); setIsVegan(d.isVegan); setIsGlutenFree(d.isGlutenFree); setIsLactoseFree(d.isLactoseFree);
     setInstructions(d.instructions); setRecipeIngredients(d.recipeIngredients); setRecipeSubrecipes(d.recipeSubrecipes);
   }, isPl);
@@ -332,6 +337,7 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
     setIsVegan(false);
     setIsGlutenFree(false);
     setIsLactoseFree(false);
+    setServings("");
     setTotalYieldGrams("");
     setInstructions([]);
     setRecipeIngredients([]);
@@ -380,7 +386,7 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !hasValidComposition) return;
+    if (!name.trim() || invalidPortions || !hasValidComposition) return;
 
     createRecipe.mutate({
       name: name.trim(),
@@ -390,7 +396,8 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
       isVegan,
       isGlutenFree,
       isLactoseFree,
-      totalYieldGrams: totalYieldGrams ? totalYieldGrams : undefined,
+      servings: portionCount(servings),
+      totalYieldGrams: totalYieldGrams || null,
       instructions: instructions.filter((instruction) => instruction.trim()),
       recipeIngredients: recipeIngredients.filter((ri) => ri.ingredientId && ri.quantity),
       recipeSubrecipes: recipeSubrecipes.filter((sr) => sr.childRecipeId && sr.quantity),
@@ -428,7 +435,7 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
           <Button
             type="submit"
             form="recipe-form"
-            disabled={draft.loading || createRecipe.isPending || !name.trim() || !hasValidComposition}
+            disabled={draft.loading || createRecipe.isPending || !name.trim() || invalidPortions || !hasValidComposition}
             data-testid="button-save-recipe"
           >
             {createRecipe.isPending
@@ -506,7 +513,16 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
           />
         </div>
 
-        {/* Recipe Scaling Metadata (Optional) */}
+        <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="recipe-servings">{isPl ? "Bazowa liczba porcji (opcjonalnie)" : "Base portions (optional)"}</Label>
+          <Input id="recipe-servings" data-testid="recipe-servings" className="text-base" inputMode="numeric" maxLength={7}
+            value={servings} onChange={e=>setServings(e.target.value)} aria-invalid={invalidPortions} />
+          <p className={`mt-1 text-xs ${invalidPortions ? 'text-destructive':'text-muted-foreground'}`}>
+            {invalidPortions ? (isPl ? 'Podaj liczbę całkowitą od 1 do 1 000 000.' : 'Enter a whole number from 1 to 1,000,000.')
+              : (isPl ? 'Ile porcji uzyskujesz z całej receptury?' : 'How many portions does this recipe make?')}
+          </p>
+        </div>
         <div>
           <Label htmlFor="totalYieldGrams">{t("recipeForm.totalYield")}</Label>
           <Input
@@ -523,6 +539,7 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
           </p>
         </div>
 
+        </div>
         {/* Instructions Section */}
         <div>
           <div className="flex items-center justify-between mb-4">

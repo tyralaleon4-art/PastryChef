@@ -1,3 +1,4 @@
+import { batchPortions, portionQuantity, portionScale } from "@shared/portions";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useReactToPrint } from "react-to-print";
@@ -28,7 +29,7 @@ import { BRANDING } from "@/config/branding";
 interface RecipeScaleDialogProps {
   trigger?: React.ReactNode;
   recipe?: RecipeWithDetails; // Pre-selected recipe
-  defaultMode?: "weight" | "pan";
+  defaultMode?: "weight" | "pan" | "portions";
 }
 
 interface ScaledIngredient {
@@ -51,8 +52,10 @@ export default function RecipeScaleDialog({
   defaultMode = "weight",
 }: RecipeScaleDialogProps) {
   const [open, setOpen] = useState(false);
-  const [scaleMode, setScaleMode] = useState<"weight" | "pan">(defaultMode);
+  const [scaleMode, setScaleMode] = useState<"weight" | "pan" | "portions">(defaultMode);
   const [selectedRecipeId, setSelectedRecipeId] = useState(recipe?.id || "");
+  const [baseInput, setBaseInput] = useState<string>();
+  const [targetInput, setTargetInput] = useState("");
   const [targetWeight, setTargetWeight] = useState("");
   const [targetUnit, setTargetUnit] = useState("g");
   const [baseDiameter, setBaseDiameter] = useState("18");
@@ -70,7 +73,7 @@ export default function RecipeScaleDialog({
   const messages = isPolish
     ? {
         dialogTitle: "Kalkulator skalowania receptury",
-        dialogDescription: "Przelicz recepturę na docelową wagę lub inny rozmiar rantu / formy.",
+        dialogDescription: "Przelicz według wagi, rozmiaru formy lub liczby porcji.",
         scaleRecipe: "Skaluj recepturę",
         modeWeight: "Skaluj wagowo",
         modePan: "Przelicz rant / formę",
@@ -125,7 +128,7 @@ export default function RecipeScaleDialog({
       }
     : {
         dialogTitle: "Recipe Scale Calculator",
-        dialogDescription: "Scale a recipe by target weight or convert cake ring / pan diameter.",
+        dialogDescription: "Scale by weight, pan size or number of portions.",
         scaleRecipe: "Scale Recipe",
         modeWeight: "Scale by Weight",
         modePan: "Scale Pan / Ring",
@@ -191,6 +194,10 @@ export default function RecipeScaleDialog({
 
   const selectedRecipe = selectedRecipeId ? recipes.find((r) => r.id === selectedRecipeId) || null : null;
 
+  const baseInputValue = baseInput ?? (selectedRecipe?.servings ? String(selectedRecipe.servings) : "");
+  const servings = scaleMode === 'portions' ? portionScale(baseInputValue,targetInput) : null;
+  const portionFactor = servings?.factor;
+  const quantityText = servings ? portionQuantity : formatQuantity;
   // Calculate original weight, scale factor, and scaled ingredients + subrecipes
   const {
     originalWeight,
@@ -200,7 +207,7 @@ export default function RecipeScaleDialog({
     missingData,
     canScale,
   } = useMemo(() => {
-    if (!selectedRecipe) {
+    if (!selectedRecipe || (scaleMode === "portions" && !portionFactor)) {
       return {
         originalWeight: 0,
         computedTargetGrams: 0,
@@ -221,7 +228,10 @@ export default function RecipeScaleDialog({
     let factor = 0;
     let effectiveTargetGrams = 0;
 
-    if (scaleMode === "pan") {
+    if (scaleMode === 'portions') {
+      factor = portionFactor!;
+      effectiveTargetGrams = totalBaseWeight * factor;
+    } else if (scaleMode === "pan") {
       const d1 = parseFloat(baseDiameter);
       const d2 = parseFloat(targetDiameter);
       factor = calculatePanScaleFactor(d1, d2);
@@ -263,9 +273,9 @@ export default function RecipeScaleDialog({
     }
 
     const scaledDirect: ScaledIngredient[] = selectedRecipe.recipeIngredients.map((ri) => {
-      const ingredient = ingredients.find((ing) => ing.id === ri.ingredientId);
+      const ingredient = ingredients.find((ing) => ing.id === ri.ingredientId) ?? ri.ingredient;
       const originalQty = parseFloat(ri.quantity.toString());
-      const scaledQty = scaleQuantity(originalQty, ri.unit, factor);
+      const scaledQty = portionFactor ? originalQty * factor : scaleQuantity(originalQty, ri.unit, factor);
 
       const weightGrams = convertIngredientToGrams(scaledQty, ri.unit, ingredient ?? ri.ingredient);
 
@@ -285,7 +295,7 @@ export default function RecipeScaleDialog({
       const child = recipeMap.get(sr.childRecipeId) ?? (sr.childRecipe as RecipeWithDetails | undefined);
       const originalQty = parseFloat(sr.quantity.toString());
       const unit = sr.unit || "g";
-      const scaledQty = scaleQuantity(originalQty, unit === "portions" ? "pcs" : unit, factor);
+      const scaledQty = portionFactor ? originalQty * factor : scaleQuantity(originalQty, unit === "portions" ? "pcs" : unit, factor);
 
       const childMetrics = child ? calculateRecipeMetrics(child, recipeMap) : undefined;
       const weightGrams = unit === "portions"
@@ -318,6 +328,7 @@ export default function RecipeScaleDialog({
     ingredients,
     recipeMap,
     scaleMode,
+    portionFactor,
     targetWeight,
     targetUnit,
     baseDiameter,
@@ -331,6 +342,15 @@ export default function RecipeScaleDialog({
   );
   const totalCost = canScale && baseMetrics && scaleFactor > 0 ? baseMetrics.totalCost * scaleFactor : 0;
 
+  const [pricingOverride, setPricingOverride] = useState<string>();
+  useEffect(() => setPricingOverride(undefined), [selectedRecipeId, scaleMode, scaleFactor, open]);
+  const pricedPortions = servings?.to ?? batchPortions(selectedRecipe?.servings, scaleFactor, pricingOverride);
+  const yieldGrams = Number(selectedRecipe?.totalYieldGrams || 0) * scaleFactor;
+  const portionSummary = servings ? [
+    `${isPolish ? 'Porcje' : 'Portions'}: ${servings.from} → ${servings.to}`,
+    `${messages.estimatedCost} ${totalCost.toFixed(2)} PLN · ${(totalCost/servings.to).toFixed(2)} PLN / ${isPolish?'porcję':'portion'}`,
+    ...(yieldGrams > 0 ? [`${isPolish?'Wydajność':'Yield'}: ${portionQuantity(yieldGrams)} g`] : []),
+  ] : [];
   const displayUnit = (unit: string) => (unit === "portions" ? messages.portionsUnit : unit);
 
   const handleCopyToClipboard = () => {
@@ -338,7 +358,8 @@ export default function RecipeScaleDialog({
 
     const headerLines = [
       `${messages.recipeClipboardLabel}: ${selectedRecipe.name}`,
-      scaleMode === "pan"
+      ...portionSummary,
+      servings ? `${messages.targetWeightClipboardLabel}: ${portionQuantity(computedTargetGrams)} g` : scaleMode === "pan"
         ? messages.panMultiplierHint(parseFloat(baseDiameter), parseFloat(targetDiameter), scaleFactor)
         : `${messages.targetWeightClipboardLabel}: ${targetWeight}${targetUnit}`,
       `${messages.originalWeightClipboardLabel}: ${Math.round(originalWeight)}g`,
@@ -347,7 +368,7 @@ export default function RecipeScaleDialog({
       `${messages.scaledIngredientsClipboardLabel}:`,
       ...scaledIngredients.map(
         (si) =>
-          `• ${formatQuantity(si.scaledQuantity, si.scaledUnit)} ${displayUnit(si.scaledUnit)} ${si.ingredientName}${si.isSubrecipe ? ` (${messages.subrecipeTag})` : ""}`,
+          `• ${quantityText(si.scaledQuantity, si.scaledUnit)} ${displayUnit(si.scaledUnit)} ${si.ingredientName}${si.isSubrecipe ? ` (${messages.subrecipeTag})` : ""}`,
       ),
     ];
 
@@ -391,7 +412,7 @@ export default function RecipeScaleDialog({
   useEffect(() => {
     setReadyPdfFile(null);
     setExportStatus("");
-  }, [selectedRecipeId, targetWeight, targetUnit, scaleMode, baseDiameter, targetDiameter]);
+  }, [pricedPortions, selectedRecipe, baseInputValue, targetInput, selectedRecipeId, targetWeight, targetUnit, scaleMode, baseDiameter, targetDiameter]);
 
   const deliverPdf = async (pdf: jsPDF, fileName: string) => {
     const blob = pdf.output("blob");
@@ -575,7 +596,10 @@ export default function RecipeScaleDialog({
   return (
     <ResponsiveDialog
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={value=>{
+        setOpen(value);
+        if(!value){setBaseInput(undefined);setTargetInput('');}
+      }}
       title={messages.dialogTitle}
       description={messages.dialogDescription}
       className="sm:max-w-2xl max-h-[90vh] overflow-y-auto"
@@ -595,7 +619,7 @@ export default function RecipeScaleDialog({
           <Label htmlFor="recipe-select">{messages.selectRecipe}</Label>
           <Select
             value={selectedRecipeId}
-            onValueChange={setSelectedRecipeId}
+            onValueChange={id=>{setSelectedRecipeId(id);setBaseInput(undefined);setTargetInput("");}}
             data-testid="select-recipe-for-scaling"
           >
             <SelectTrigger className="mt-1">
@@ -611,18 +635,31 @@ export default function RecipeScaleDialog({
           </Select>
         </div>
 
-        {/* Mode Switch: Weight vs Pan/Ring */}
-        <Tabs value={scaleMode} onValueChange={(v) => setScaleMode(v as "weight" | "pan")}>
-          <TabsList className="grid w-full grid-cols-2">
+
+        <Tabs value={scaleMode} onValueChange={(v) => setScaleMode(v as "weight" | "pan" | "portions")}>
+          <TabsList className="grid w-full grid-cols-3 h-auto">
             <TabsTrigger value="weight" data-testid="tab-scale-weight">
               <Calculator size={14} className="mr-1.5" />
-              {messages.modeWeight}
+              <span className="hidden sm:inline">{messages.modeWeight}</span><span className="sm:hidden">{isPolish?'Waga':'Weight'}</span>
             </TabsTrigger>
             <TabsTrigger value="pan" data-testid="tab-scale-pan">
               <CircleDot size={14} className="mr-1.5" />
-              {messages.modePan}
+              <span className="hidden sm:inline">{messages.modePan}</span><span className="sm:hidden">{isPolish?'Rant':'Pan'}</span>
             </TabsTrigger>
+            <TabsTrigger value="portions" data-testid="tab-scale-portions">{isPolish?'Porcje':'Portions'}</TabsTrigger>
           </TabsList>
+          <TabsContent value="portions" className="pt-3 space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-sm font-medium">{isPolish?'Porcje bazowe':'Base portions'}
+                <Input className="mt-1 text-base h-11" inputMode="numeric" maxLength={7} value={baseInputValue} disabled={!selectedRecipe} onChange={e=>setBaseInput(e.target.value)} data-testid="scale-base-portions"/>
+              </label>
+              <label className="text-sm font-medium">{isPolish?'Porcje docelowe':'Target portions'}
+                <Input className="mt-1 text-base h-11" inputMode="numeric" maxLength={7} value={targetInput} disabled={!selectedRecipe} onChange={e=>setTargetInput(e.target.value)} data-testid="scale-target-portions"/>
+              </label>
+            </div>
+            <p className="text-sm text-muted-foreground">{!selectedRecipe?messages.chooseRecipe:!servings?(isPolish?'Podaj obie liczby porcji jako liczby całkowite od 1 do 1 000 000. Przepis pozostanie bez zmian.':'Enter both counts as whole numbers from 1 to 1,000,000. The recipe will not change.'):(isPolish?'Przeliczenie nie zmienia zapisanej receptury.':'Scaling leaves the original recipe unchanged.')}</p>
+            {canScale&&<div aria-live="polite" className="bg-muted rounded-xl p-3 text-sm space-y-1 tabular-nums font-semibold">{portionSummary.map(row=><p key={row}>{row}</p>)}</div>}
+          </TabsContent>
 
           <TabsContent value="weight" className="pt-3">
             <Label htmlFor="target-weight">{messages.targetWeight}</Label>
@@ -722,7 +759,7 @@ export default function RecipeScaleDialog({
         {/* Recipe Info */}
         {selectedRecipe && (
           <div className="bg-muted/50 p-4 rounded-lg">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h3 className="font-semibold">{selectedRecipe.name}</h3>
                 {selectedRecipe.description && (
@@ -777,7 +814,7 @@ export default function RecipeScaleDialog({
         {canScale && scaledIngredients.length > 0 && (
           <div className="space-y-4">
             <div>
-              <div className="flex items-center justify-between mb-3">
+              <div className="flex flex-wrap gap-2 items-center justify-between mb-3">
                 <h4 className="font-semibold">{messages.scaledIngredients}</h4>
                 <div className="flex space-x-2">
                   <Button
@@ -811,7 +848,7 @@ export default function RecipeScaleDialog({
                 </p>
               )}
 
-              <div className="border rounded-lg overflow-hidden">
+              <div className="border rounded-lg overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-muted/50">
                     <tr>
@@ -831,10 +868,10 @@ export default function RecipeScaleDialog({
                           </span>
                         </td>
                         <td className="p-3 text-right tabular-nums text-muted-foreground">
-                          {formatQuantity(si.originalQuantity, si.originalUnit)} {displayUnit(si.originalUnit)}
+                          {quantityText(si.originalQuantity, si.originalUnit)} {displayUnit(si.originalUnit)}
                         </td>
                         <td className="p-3 text-right tabular-nums font-medium">
-                          {formatQuantity(si.scaledQuantity, si.scaledUnit)} {displayUnit(si.scaledUnit)}
+                          {quantityText(si.scaledQuantity, si.scaledUnit)} {displayUnit(si.scaledUnit)}
                         </td>
                         <td className="p-3 text-right tabular-nums font-medium text-secondary" data-testid={`percentage-${index}`}>
                           {si.percentage.toFixed(1)}%
@@ -856,14 +893,16 @@ export default function RecipeScaleDialog({
             {/* Food Cost & VAT Pricing Calculator for Scaled Recipe */}
             <RecipePricingSection
               key={selectedRecipeId}
+              scaledPortions={pricedPortions}
+              manualValue={pricingOverride}
+              onPortionsChange={servings ? undefined : setPricingOverride}
               totalCost={totalCost}
-              defaultPortions={selectedRecipe?.servings || 1}
             />
           </div>
         )}
 
         {/* No recipe selected or scaling not possible */}
-        {(!selectedRecipe || !canScale) && selectedRecipeId && (scaleMode === "weight" ? targetWeight : true) && (
+        {(!selectedRecipe || !canScale) && selectedRecipeId && (scaleMode === "weight" ? targetWeight : scaleMode!=="portions" || !!servings) && (
           <div className="text-center py-8 text-muted-foreground">
             <Calculator className="mx-auto mb-2" size={48} />
             <p>{messages.unableToCalculate}</p>
@@ -881,6 +920,8 @@ export default function RecipeScaleDialog({
             author={author}
             language={language}
             scaledIngredients={scaledIngredients}
+            targetPortions={pricedPortions}
+            preciseQuantities={!!servings}
             scaleFactor={scaleFactor}
             totalCost={totalCost}
             allergens={baseMetrics.allergens}

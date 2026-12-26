@@ -643,6 +643,7 @@ export class DatabaseStorage implements IStorage {
         isGlutenFree: source.isGlutenFree,
         isLactoseFree: source.isLactoseFree,
         isActive: true,
+        servings: source.servings,
         totalYieldGrams: source.totalYieldGrams,
       }).returning({ id: recipes.id });
 
@@ -919,6 +920,7 @@ export class DatabaseStorage implements IStorage {
           isGlutenFree: sourceRecipe.isGlutenFree,
           isLactoseFree: sourceRecipe.isLactoseFree,
           isActive: true,
+          servings: sourceRecipe.servings,
           totalYieldGrams: sourceRecipe.totalYieldGrams,
         }).returning();
 

@@ -253,7 +253,7 @@ export function calculatePricing(params: {
 }): PricingCalculation {
   const cost = (amount = 0) => Number.isFinite(amount) ? Math.max(0, amount) : 0;
   const totalProductionCost = cost(params.totalCost) + cost(params.packagingCost) + cost(params.overheadCost);
-  const portions = Math.max(1, Number(params.portions) || 1);
+  const portions = Number.isFinite(params.portions) && params.portions > 0 ? params.portions : 1;
   const foodCostPct = Number(params.targetFoodCostPercent);
   const vatRate = Math.max(0, Number(params.vatRatePercent) || 0);
 

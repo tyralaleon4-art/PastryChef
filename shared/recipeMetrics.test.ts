@@ -49,6 +49,8 @@ const makeRecipe = (overrides: Partial<RecipeWithDetails>): RecipeWithDetails =>
   isGlutenFree: true,
   isLactoseFree: true,
   isActive: true,
+  servings: null,
+  deletedAt: null,
   totalYieldGrams: null,
   createdAt: null,
   updatedAt: null,
@@ -203,4 +205,57 @@ test("zero extras preserve original pricing; extras work without ingredient cost
   assert.equal(result.totalProductionCost, 15);
   assert.equal(result.suggestedGrossTotal, 30);
   assert.equal(result.profitPerPortion, 15);
+});
+
+import { portionScale, portionQuantity } from './portions';
+import { recipeDraft } from './recipe-draft';
+import { insertRecipeSchema } from './schema';
+
+test('portion scaling uses an explicit base, positive integers and preserves old drafts',()=>{
+ for(const invalid of ['', '0', '-1', '1.5','12abc','1e2','1000001']){
+  assert.equal(portionScale(invalid,'35'),null);
+  assert.equal(portionScale('12',invalid),null);
+ }
+ for(const servings of [0,-2,2.5,1000001])assert.equal(insertRecipeSchema.safeParse({name:'Cake',servings}).success,false);
+ assert.equal(insertRecipeSchema.parse({name:'Cake',servings:12}).servings,12);
+ assert.equal(insertRecipeSchema.partial().parse({servings:null}).servings,null);
+ const old={name:'Cake',description:'',categoryId:'',totalYieldGrams:'',instructions:[],isVegan:false,isGlutenFree:false,isLactoseFree:false,recipeIngredients:[],recipeSubrecipes:[]};
+ assert.equal(recipeDraft.parse(old).servings,undefined);
+ assert.equal(recipeDraft.parse({...old,servings:'12'}).servings,'12');
+});
+
+test('12 to 35 scales pieces, subrecipes and costs before rounding, without a declared weight or mutation',()=>{
+ const scale=portionScale('12','35')!;
+ const sugar=makeIngredient({costPerUnit:'20'});
+ const eggs=makeIngredient({id:'egg',weightPerPieceG:'50',costPerUnit:'10'});
+ const child=makeRecipe({id:'child',recipeIngredients:[{id:'1',recipeId:'child',ingredientId:sugar.id,ingredient:sugar,quantity:'600',unit:'g',notes:null}]});
+ const cake=makeRecipe({id:'parent',servings:12,recipeIngredients:[{id:'2',recipeId:'parent',ingredientId:eggs.id,ingredient:eggs,quantity:'1',unit:'pcs',notes:null}],recipeSubrecipes:[{id:'sub',parentRecipeId:'parent',childRecipeId:'child',childRecipe:child,quantity:'600',unit:'g'}]});
+ const original=JSON.stringify(cake);
+ const lines=expandRecipeToBaseIngredients(cake,scale.factor);
+ assert.equal(lines[0].quantity,35/12);
+ assert.equal(portionQuantity(lines[0].quantity),'2.917');
+ assert.equal(portionQuantity(lines[1].quantity),'1750');
+ const totalCost=calculateRecipeMetrics(cake).totalCost*scale.factor;
+ assert.equal(totalCost.toFixed(2),'36.46');
+ const price=calculatePricing({totalCost,portions:scale.to,targetFoodCostPercent:25,vatRatePercent:8});
+ assert.equal(price.costPerPortion.toFixed(2),'1.04');
+ assert.equal(JSON.stringify(cake),original);
+ assert.equal(portionScale('35','12')!.factor,12/35);
+ assert.equal(calculatePanScaleFactor(18,24),(24/18)**2);
+});
+
+import { batchPortions } from './portions';
+test('pricing agrees with PDF for weight, pan, fractional and manual yields', () => {
+  for (const [factor,label] of [[2,'24'], [calculatePanScaleFactor(18,24),'21.333'], [1/24,'0.5']] as const) {
+    const portions = batchPortions(12, factor)!;
+    assert.equal(portionQuantity(portions),label);
+    const totalCost = 12 * factor;
+    const price = calculatePricing({totalCost, portions, targetFoodCostPercent:25, vatRatePercent:8});
+    assert.equal(price.costPerPortion, totalCost / portions);
+    assert.equal(price.costPerPortion,1);
+    assert.equal(price.suggestedNetPerPortion,4);
+  }
+  assert.equal(batchPortions(12,2,'18'),18);
+  assert.equal(batchPortions(12,2,''),24);
+  assert.equal(batchPortions(null,2),undefined);
 });

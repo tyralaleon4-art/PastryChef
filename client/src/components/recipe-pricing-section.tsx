@@ -1,3 +1,4 @@
+import { portionQuantity } from "@shared/portions";
 import { useState, useMemo } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,19 +9,25 @@ import { useI18n } from "@/i18n";
 
 interface RecipePricingSectionProps {
   totalCost: number;
+  scaledPortions?: number;
+  manualValue?: string;
+  onPortionsChange?: (value: string) => void;
   defaultPortions?: number;
 }
 
 export default function RecipePricingSection({
   totalCost,
+  scaledPortions, manualValue, onPortionsChange,
   defaultPortions = 1,
 }: RecipePricingSectionProps) {
   const { language } = useI18n();
   const isPl = language === "pl";
   const [targetFoodCost, setTargetFoodCost] = useState("25");
   const [vatRate, setVatRate] = useState("8");
-  const [portions, setPortions] = useState(String(Math.max(1, defaultPortions)));
+  const [manualPortions, setPortions] = useState(String(Math.max(1, defaultPortions)));
 
+  const portions = scaledPortions ?? Number(manualPortions);
+  const displayedPortions = manualValue ?? (scaledPortions ? portionQuantity(scaledPortions) : manualPortions);
   const [packaging, setPackaging] = useState("0");
   const [overhead, setOverhead] = useState("0");
   const pricing = useMemo(() => {
@@ -28,7 +35,7 @@ export default function RecipePricingSection({
       totalCost,
       packagingCost: Number(packaging),
       overheadCost: Number(overhead),
-      portions: Math.max(1, parseInt(portions, 10) || 1),
+      portions,
       targetFoodCostPercent: parseFloat(targetFoodCost) || 0,
       vatRatePercent: parseFloat(vatRate) || 0,
     });
@@ -91,10 +98,12 @@ export default function RecipePricingSection({
           <Input
             id="pricing-portions"
             type="number"
-            min="1"
-            step="1"
-            value={portions}
-            onChange={(e) => setPortions(e.target.value)}
+            min="0"
+            step="any"
+            value={displayedPortions}
+            readOnly={!!scaledPortions && !onPortionsChange}
+            onChange={(e) => (onPortionsChange ?? setPortions)(e.target.value)}
+            onBlur={() => { if (manualValue !== undefined && !(Number(manualValue)>0)) onPortionsChange?.(portionQuantity(portions)); }}
             className="mt-1 bg-background tabular-nums"
             data-testid="input-pricing-portions"
           />
