@@ -1,3 +1,4 @@
+import {Announcement} from "../announcement";
 import { SubscriptionNotice } from "../subscription";
 import { LogOut } from "lucide-react";
 import { useI18n } from "@/i18n";
@@ -54,6 +55,7 @@ export default function Header({ title, subtitle, action }: HeaderProps) {
         </div>
       </div>
       <SubscriptionNotice />
+      {!user?.isDemo&&<Announcement/>}
     </header>
   );
 }

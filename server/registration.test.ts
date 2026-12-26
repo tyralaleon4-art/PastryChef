@@ -17,6 +17,7 @@ test('public signup, session, trial, duplicates and subsequent login', async t =
     await tx.execute(sql`CREATE TEMP TABLE catalog_starter (id integer, categories jsonb, ingredients jsonb) ON COMMIT DROP`);
     await tx.execute(sql`INSERT INTO catalog_starter VALUES (1,'[{"id":"cat","name":"Test"}]','[{"name":"Sugar","category_id":"cat","unit":"g","cost_per_unit":8}]')`);
     t.mock.method(db, 'transaction', tx.transaction.bind(tx));
+    t.mock.method(db,'update',tx.update.bind(tx));
     t.mock.method(db, 'select', tx.select.bind(tx));
     const app = express();
     app.use(express.json(),session({secret:randomUUID(),saveUninitialized:false,resave:false}));
@@ -41,6 +42,7 @@ test('public signup, session, trial, duplicates and subsequent login', async t =
       assert.equal(user.role,'user');
       const seeded = await tx.execute(sql`SELECT i.name FROM ingredients i JOIN ingredient_categories c ON i.category_id=c.id WHERE i.user_id=${user.id} AND c.user_id=${user.id}`);
       assert.deepEqual(seeded.rows,[{name:'Sugar'}]);
+      assert.ok(user.trialStartedAt);assert.equal(user.lastLoginAt,null);
       assert.equal(user.subscriptionStatus,'trial');
       assert.ok(Math.abs(Date.parse(user.subscriptionExpiresAt)-Date.now()-30*86400000)<60000);
       assert.ok(!('password' in user) && !('billingCustomerId' in user));
@@ -56,7 +58,8 @@ test('public signup, session, trial, duplicates and subsequent login', async t =
       assert.equal(duplicate.status,409);
       assert.equal((await duplicate.json()).code,'USERNAME_TAKEN');
       assert.equal((await call('auth/register',{...form,username:'Other',email:'TEST@example.org'})).status,409);
-      assert.equal((await call('auth/login',form)).status,200);
+      const login=await call('auth/login',form);assert.equal(login.status,200);
+      assert.ok((await (await call('auth/me',undefined,login.headers.get('set-cookie')!.split(';')[0])).json()).lastLoginAt);
       for (const optional of [{username:'abc'},{username:'xyz',email:'  ',displayName:''}]) {
         const response = await call('auth/register',{...optional,password:randomUUID().slice(0,6)});
         assert.equal(response.status,201);

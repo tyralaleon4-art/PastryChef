@@ -27,6 +27,12 @@ export async function ensureRuntimeSchema(): Promise<void> {
       ON "session" ("expire")
     `);
     await migrationPool.query(`
+      ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "access_kind" text NOT NULL DEFAULT 'standard';
+      ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "last_login_at" timestamptz;
+      ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "trial_started_at" timestamptz;
+      ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "converted_at" timestamptz;
+      CREATE TABLE IF NOT EXISTS access_history(id varchar PRIMARY KEY DEFAULT gen_random_uuid(),actor text NOT NULL,target text NOT NULL,prior jsonb,result jsonb,created_at timestamptz NOT NULL DEFAULT now());
+      CREATE TABLE IF NOT EXISTS notices(id varchar PRIMARY KEY DEFAULT gen_random_uuid(),actor text NOT NULL,body text NOT NULL,expires_at timestamptz NOT NULL);
       ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "email" text;
       ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "subscription_status" text NOT NULL DEFAULT 'active';
       ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "subscription_expires_at" timestamp;

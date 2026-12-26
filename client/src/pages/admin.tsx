@@ -1,3 +1,6 @@
+import {History,OwnerStats,ClientFilters,LoginDates} from "@/components/owner";
+import {Announcement} from "@/components/announcement";
+import {matches,dateKey,endWarsaw,extendDate,type Filter,type Kind,zone} from "@shared/owner";
 import {AdminAI} from "@/components/ai-usage";
 import { SubscriptionInbox } from "@/components/subscription-contact";
 import { PasswordInput } from "@/components/password-input";
@@ -57,7 +60,7 @@ function UserFormDialog({ user, onClose }: { user?: AdminUser; onClose: () => vo
   const t = (key: string) => translations[key] as string;
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const initialExpiry = user?.subscriptionExpiresAt ? format(parseISO(user.subscriptionExpiresAt), "yyyy-MM-dd") : "";
+  const initialExpiry = user?.subscriptionExpiresAt ? dateKey(user.subscriptionExpiresAt) : "";
   const pl = language === "pl";
   const [form, setForm] = useState({
     username: user?.username || "",
@@ -67,11 +70,15 @@ function UserFormDialog({ user, onClose }: { user?: AdminUser; onClose: () => vo
     email: user?.email ?? "",
     status: user?.subscriptionStatus ?? "active",
     expiry: initialExpiry,
+    kind:user?.accessKind??"standard",
   });
   const [isLoading, setIsLoading] = useState(false);
 
+  const [days,setDays]=useState("7");
+  const [confirming,setConfirming]=useState(false);
+  const effectiveKind=form.status==='active'&&form.role==='user'?form.kind:'standard';
   function extend(trial: boolean) {
-    const today = new Date();
+    const today = parseISO(dateKey(new Date()));
     const current = parseISO(form.expiry);
     const base = current > today ? current : today;
     setForm(f => ({ ...f, status: trial ? "trial" : "active",
@@ -80,6 +87,7 @@ function UserFormDialog({ user, onClose }: { user?: AdminUser; onClose: () => vo
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if(!confirming){setConfirming(true);return;}
     setIsLoading(true);
     try {
       const payload: any = {
@@ -87,9 +95,9 @@ function UserFormDialog({ user, onClose }: { user?: AdminUser; onClose: () => vo
         displayName: form.displayName || null,
         role: form.role,
         email: form.email.trim() || null,
-        subscriptionStatus: form.status,
+        subscriptionStatus: form.status,accessKind:effectiveKind,
         subscriptionExpiresAt: initialExpiry === form.expiry ? user?.subscriptionExpiresAt ?? null
-          : form.expiry ? endOfDay(parseISO(form.expiry)).toISOString() : null,
+          : form.expiry ? endWarsaw(form.expiry) : null,
       };
       if (form.password) payload.password = form.password;
 
@@ -111,12 +119,13 @@ function UserFormDialog({ user, onClose }: { user?: AdminUser; onClose: () => vo
       const msg = err.message?.includes("409") ? t("admin.usernameTaken") : t("admin.operationFailed");
       toast({ title: commonT("common.error"), description: msg, variant: "destructive" });
     } finally {
-      setIsLoading(false);
+      setIsLoading(false);setConfirming(false);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-4" onChange={()=>setConfirming(false)}>
+      <fieldset className="space-y-4 min-w-0" disabled={confirming}>
       <div className="space-y-2">
         <Label>{t("admin.fullName")}</Label>
         <Input
@@ -146,7 +155,7 @@ function UserFormDialog({ user, onClose }: { user?: AdminUser; onClose: () => vo
       </div>
       <div className="space-y-2">
         <Label>{t("admin.role")}</Label>
-        <Select value={form.role} onValueChange={v => setForm(f => ({ ...f, role: v }))}>
+        <Select value={form.role} disabled={confirming} onValueChange={v => setForm(f => ({ ...f, role: v }))}>
           <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
@@ -161,12 +170,12 @@ function UserFormDialog({ user, onClose }: { user?: AdminUser; onClose: () => vo
         <Input id="account-email" type="email" maxLength={254} value={form.email}
           onChange={e => setForm({ ...form, email: e.target.value })} />
       </div>
-      <fieldset className="rounded-lg border bg-muted/40 p-3 space-y-3">
+      <fieldset className="min-w-0 rounded-lg border bg-muted/40 p-3 space-y-3">
         <legend className="px-1 font-semibold text-sm">{pl ? "Subskrypcja" : "Subscription"}</legend>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor="account-status">Status</Label>
-            <Select value={form.status} onValueChange={(status: SubscriptionStatus) => setForm({ ...form, status })}>
+            <Select disabled={confirming} value={form.status} onValueChange={(status: SubscriptionStatus) => setForm({ ...form, status,kind:"standard" })}>
               <SelectTrigger id="account-status"><SelectValue /></SelectTrigger>
               <SelectContent>
                 {Object.entries(statusLabels[language]).map(([key, label]) =>
@@ -183,13 +192,18 @@ function UserFormDialog({ user, onClose }: { user?: AdminUser; onClose: () => vo
           <Button type="button" size="sm" variant="outline" onClick={() => extend(true)}>{pl ? "+30 dni (Beta / Trial)" : "+30 days (Beta / Trial)"}</Button>
           <Button type="button" size="sm" variant="outline" onClick={() => extend(false)}>{pl ? "+1 rok (Pełny dostęp)" : "+1 year (Full access)"}</Button>
         </div>
+        <div className="flex gap-2 items-end"><label className="text-sm flex-1">{pl?'Liczba dni':'Days'}<Input inputMode="numeric" value={days} onChange={e=>setDays(e.target.value)}/></label>
+        <Button type="button" variant="outline" disabled={!/^\d{1,4}$/.test(days)||Number(days)<1||form.expiry.startsWith('9999')} onClick={()=>setForm({...form,status:form.status==='trial'?'trial':'active',expiry:extendDate(form.expiry,Number(days))})}>{pl?'Dodaj dni':'Add days'}</Button></div>
+        {form.role==='user'&&<label className="block text-sm">{pl?'Rodzaj dostępu':'Access type'}<select className="block mt-1 h-11 px-2 w-full border rounded-md bg-background" value={effectiveKind} onChange={e=>setForm({...form,kind:e.target.value as Kind,status:'active'})}><option value="standard">Standard</option><option value="paid">{pl?'Płatny':'Paid'}</option><option value="vip">VIP</option></select><span className="text-xs text-muted-foreground">{pl?'VIP i płatny aktywują dostęp. Termin nadal obowiązuje. Bez uprawnień administratora.':'VIP and paid activate access. Expiry still applies. No admin privileges.'}</span></label>}
         <p className="text-xs text-muted-foreground">{pl ? "Pusta data oznacza brak terminu wygaśnięcia." : "Leave the date blank for no expiry."}</p>
       </fieldset>
-      <div className="flex gap-2 pt-2">
+      </fieldset>
+      {confirming&&<p role="status" className="bg-muted p-3 rounded-lg text-sm break-words">{pl?'Potwierdź zapis':'Confirm changes'}: @{form.username} · {form.role==='admin'?t('admin.administrator'):statusLabels[language][form.status]} · {effectiveKind==='paid'?(pl?'płatny':'paid'):effectiveKind.toUpperCase()} · {form.expiry|| (pl?'bez terminu':'no expiry')}</p>}
+      <div className="flex flex-wrap gap-2 pt-2">
         <Button type="submit" className="flex-1" disabled={isLoading}>
-          {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t("admin.saving")}</> : user ? t("admin.saveChanges") : t("admin.createUser")}
+          {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {t("admin.saving")}</> : confirming?(pl?"Potwierdź":"Confirm"):user ? t("admin.saveChanges") : t("admin.createUser")}
         </Button>
-        <Button type="button" variant="outline" onClick={onClose}>{t("admin.cancel")}</Button>
+        <Button type="button" variant="outline" disabled={isLoading} onClick={()=>confirming?setConfirming(false):onClose()}>{t("admin.cancel")}</Button>
       </div>
     </form>
   );
@@ -385,13 +399,15 @@ export default function Admin() {
   const [recipesUser, setRecipesUser] = useState<AdminUser | null>(null);
   const [recipesOpen, setRecipesOpen] = useState(false);
 
+  const [filter,select]=useState<Filter>('all');
+  const [search,setSearch]=useState('');
   if (!isAdmin) {
     setLocation("/");
     return null;
   }
 
-  const { data: users = [], isLoading } = useQuery<AdminUser[]>({
-    queryKey: ["/api/admin/users"],
+  const { data: users = [], isLoading, isError } = useQuery<AdminUser[]>({
+    queryKey: ["/api/admin/users"],staleTime:0,refetchInterval:60000,
   });
 
   const deleteUser = useMutation({
@@ -408,13 +424,12 @@ export default function Admin() {
     },
   });
 
-  const admins = users.filter(u => u.role === "admin");
-  const regularUsers = users.filter(u => u.role === "user");
+  const clients=users.filter(u=>matches(u,filter,search)).sort((a,b)=>filter==='soon'?Date.parse(a.subscriptionExpiresAt!)-Date.parse(b.subscriptionExpiresAt!):Date.parse(b.createdAt||'')-Date.parse(a.createdAt||''));
 
   return (
     <div className="flex h-screen overflow-hidden">
       <Sidebar />
-      <main className="flex-1 overflow-y-auto pb-16 md:pb-0">
+      <main className="min-w-0 flex-1 overflow-y-auto pb-24 md:pb-0">
         <Header
           title={t("admin.title")}
           subtitle={t("admin.subtitle")}
@@ -423,7 +438,7 @@ export default function Admin() {
               <DialogTrigger asChild>
                 <Button><Plus size={16} className="mr-2" />{t("admin.addUser")}</Button>
               </DialogTrigger>
-              <DialogContent className="max-h-[90dvh] overflow-y-auto">
+              <DialogContent className="grid-cols-1 max-h-[90dvh] overflow-y-auto">
                 <DialogHeader>
                   <DialogTitle>{t("admin.createNewUser")}</DialogTitle>
                 </DialogHeader>
@@ -435,60 +450,26 @@ export default function Admin() {
 
         <div className="p-4 md:p-6 space-y-6">
           <SubscriptionInbox users={users} edit={u=>{setEditUser(u);setEditOpen(true)}} pl={language==="pl"}/>
+          {isError?<p role="alert">{language==="pl"?"Nie udało się wczytać kont":"Could not load accounts"}</p>:!isLoading&&<OwnerStats users={users} select={f=>{setSearch('');select(f);document.getElementById('client-list')?.scrollIntoView()}}/>}
+          <Announcement editor/>
           <AdminAI users={users}/>
           <IngredientDuplicates />
-          {/* Stats */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex items-center gap-3">
-                  <div className="bg-primary/10 rounded-full p-2"><User className="text-primary" size={20} /></div>
-                  <div>
-                    <p className="text-2xl font-bold">{users.length}</p>
-                     <p className="text-sm text-muted-foreground">{t("admin.allUsers")}</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex items-center gap-3">
-                  <div className="bg-accent/10 rounded-full p-2"><ChefHat className="text-accent" size={20} /></div>
-                  <div>
-                    <p className="text-2xl font-bold">{regularUsers.length}</p>
-                     <p className="text-sm text-muted-foreground">{t("admin.employees")}</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="pt-6">
-                <div className="flex items-center gap-3">
-                  <div className="bg-accent/10 rounded-full p-2"><Shield className="text-accent" size={20} /></div>
-                  <div>
-                    <p className="text-2xl font-bold">{admins.length}</p>
-                     <p className="text-sm text-muted-foreground">{t("admin.administrators")}</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
           {/* User Table */}
           <Card>
             <CardHeader>
-               <CardTitle>{t("admin.allAccounts")}</CardTitle>
+               <CardTitle id="client-list">{t("admin.allAccounts")} · {clients.length}/{users.length}</CardTitle>
+               <ClientFilters filter={filter} select={select} search={search} setSearch={setSearch}/>
             </CardHeader>
             <CardContent>
               {isLoading ? (
                 <div className="flex items-center justify-center py-8">
                   <Loader2 className="animate-spin text-muted-foreground" size={24} />
                 </div>
-              ) : users.length === 0 ? (
+              ) : clients.length === 0 ? (
                  <p className="text-center text-muted-foreground py-8">{t("admin.noUsers")}</p>
               ) : (
                 <div className="space-y-2">
-                  {users.map(u => (
+                  {clients.map(u => (
                     <div
                       key={u.id}
                       className="flex flex-wrap gap-2 items-center justify-between p-4 rounded-lg border bg-card hover:bg-muted/30 transition-colors"
@@ -509,18 +490,21 @@ export default function Admin() {
                             )}
                           </p>
                           <p className="text-sm text-muted-foreground truncate">@{u.username}</p>
+                          <LoginDates u={u}/>
                           <div className="mt-1 flex items-center flex-wrap gap-2 text-xs text-muted-foreground">
+                            {u.accessKind==='vip'&&<Badge>VIP</Badge>}{u.accessKind==='paid'&&<Badge>{language==='pl'?'Płatne':'Paid'}</Badge>}
                             <Badge variant={accessExpired(u) ? "destructive" : "outline"}>
                               {u.role === "admin" ? t("admin.administrator") : statusLabels[language][accessExpired(u) && u.subscriptionStatus !== "canceled" ? "expired" : u.subscriptionStatus]}
                             </Badge>
-                            {u.role === "admin" ? null : u.subscriptionExpiresAt ? `${language === "pl" ? "Do" : "Until"} ${new Date(u.subscriptionExpiresAt).toLocaleDateString(language === "pl" ? "pl-PL" : "en-GB")}` : accessExpired(u) ? null : language === "pl" ? "Bezterminowo" : "No expiry"}
+                            {u.role === "admin" ? null : u.subscriptionExpiresAt ? `${language === "pl" ? "Do" : "Until"} ${new Date(u.subscriptionExpiresAt).toLocaleDateString(language === "pl" ? "pl-PL" : "en-GB",{timeZone:zone})}` : accessExpired(u) ? null : language === "pl" ? "Bezterminowo" : "No expiry"}
                           </div>
                         </div>
                         <Badge variant={u.role === "admin" ? "default" : "secondary"} className="ml-2 hidden sm:inline-flex">
                            {u.role === "admin" ? t("admin.administrator") : t("admin.employee")}
                         </Badge>
                       </div>
-                      <div className="flex items-center gap-1 flex-shrink-0">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <History u={u} users={users}/>
                         <Button
                           variant="ghost"
                           size="icon"
@@ -575,7 +559,7 @@ export default function Admin() {
 
       {/* Edit Dialog */}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+        <DialogContent className="grid-cols-1 max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
              <DialogTitle>{t("admin.editUser")}</DialogTitle>
           </DialogHeader>

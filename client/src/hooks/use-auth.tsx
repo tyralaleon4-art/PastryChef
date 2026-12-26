@@ -12,6 +12,10 @@ export interface User {
   subscriptionExpiresAt: string | null;
   displayName: string | null;
   role: string;
+  accessKind?: import('@shared/owner').Kind;
+  trialStartedAt?:string|null;
+  convertedAt?:string|null;
+  lastLoginAt?:string|null;
   isDemo?: boolean;
   createdAt: string | null;
   language: "pl" | "en" | null;

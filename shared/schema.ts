@@ -14,6 +14,10 @@ export const users = pgTable("users", {
   email: text("email"),
   subscriptionStatus: text("subscription_status", { enum: subscriptionStatuses }).notNull().default("active"),
   subscriptionExpiresAt: timestamp("subscription_expires_at"),
+  accessKind:text('access_kind',{enum:['standard','paid','vip']}).notNull().default('standard'),
+  lastLoginAt:timestamp('last_login_at',{withTimezone:true}),
+  trialStartedAt:timestamp('trial_started_at',{withTimezone:true}),
+  convertedAt:timestamp('converted_at',{withTimezone:true}),
   billingCustomerId: text("billing_customer_id"),
   language: text("language", { enum: ["pl", "en"] }).notNull().default("pl"),
   createdAt: timestamp("created_at").defaultNow(),
@@ -296,6 +300,7 @@ export const insertUserSchema = createInsertSchema(users).pick({
   role: true,
   displayName: true,
   email: true,
+  accessKind:true,
   subscriptionStatus: true,
   subscriptionExpiresAt: true,
   language: true,
@@ -461,3 +466,11 @@ export const aiEvents=pgTable('ai_events',{
  started:timestamp('started',{withTimezone:true}).notNull().defaultNow(),
  model:text('model'),input:integer('input'),cached:integer('cached'),output:integer('output'),usd:decimal('usd',{precision:16,scale:9}),
 },t=>[index('ai_usage_owner').on(t.userId,t.period,t.kind),index('ai_retry').on(t.userId,t.kind,t.fingerprint)]);
+
+export const accessHistory=pgTable('access_history',{
+ id:varchar('id').primaryKey().default(sql`gen_random_uuid()`),actor:text('actor').notNull(),target:text('target').notNull(),
+ before:jsonb('prior'),after:jsonb('result'),createdAt:timestamp('created_at',{withTimezone:true}).notNull().defaultNow(),
+});
+export const notices=pgTable('notices',{
+ id:varchar('id').primaryKey().default(sql`gen_random_uuid()`),actor:text('actor').notNull(),body:text('body').notNull(),expiresAt:timestamp('expires_at',{withTimezone:true}).notNull(),
+});

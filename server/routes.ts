@@ -1,3 +1,7 @@
+import {registerOwner,changeAccess} from "./owner";
+import {db} from "./db";
+import {users} from "@shared/schema";
+import {eq} from "drizzle-orm";
 import { registerSubscriptionContact } from "./subscription-contact";
 import { registerRecipeProtection } from "./recipe-protection";
 import { registerDemo } from "./demo";
@@ -40,6 +44,7 @@ function logAuthError(operation: string, error: unknown): void {
 }
 
 const accessFields = z.object({
+  accessKind:z.enum(["standard","paid","vip"]).optional(),
   email: z.string().trim().email().max(254).or(z.literal("").transform(() => null)).nullable().optional(),
   subscriptionStatus: z.enum(subscriptionStatuses).optional(),
   subscriptionExpiresAt: z.string().datetime({ offset: true }).transform(value => new Date(value)).nullable().optional(),
@@ -56,6 +61,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (/^\/(auth|public)(\/|$)/i.test(req.path)) return next();
     return requireSubscription(req, res, next);
   });
+  registerOwner(app);
   registerIngredientMergeRoutes(app);
   registerRecipeSharing(app);
   registerRecipeProtection(app);
@@ -118,11 +124,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       req.session.userId = user.id;
       req.session.userRole = user.role;
       // Wait for session to be persisted to DB before responding
-      req.session.save((err) => {
+      req.session.save(async (err) => {
         if (err) {
           logAuthError("login session save", err);
           return res.status(500).json({ message: "Failed to save session" });
         }
+        try {await db.update(users).set({lastLoginAt:new Date()}).where(eq(users.id,user.id));}
+        catch {console.warn('Login timestamp unavailable');}
         const { password: _, billingCustomerId: _billing, ...safeUser } = user;
         res.json(safeUser);
       });
@@ -230,7 +238,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(409).json({ message: "Username already taken" });
       }
       const hashed = await hashPassword(password);
-      const user = await storage.createUser({ ...access.data, username, password: hashed, role: role || "user", displayName: displayName || null, language: language || "pl" });
+      if (role==="admin"|| (access.data.subscriptionStatus && access.data.subscriptionStatus!=="active"))access.data.accessKind="standard";
+      const user = await storage.createUser({ ...access.data, username, password: hashed, role: role || "user", displayName: displayName || null, language: language || "pl" },req.session.userId!);
       const { password: _, billingCustomerId: _billing, ...safeUser } = user;
       res.status(201).json(safeUser);
     } catch (error) {
@@ -256,7 +265,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         updateData.language = language;
       }
       if (password) updateData.password = await hashPassword(password);
-      const updated = await storage.updateUser(id, updateData);
+      if(req.session.userId===id&&role&&role!=="admin")return res.sendStatus(400);
+      const updated = await changeAccess(req.session.userId!,id,updateData);
       if (!updated) return res.status(404).json({ message: "User not found" });
       const { password: _, billingCustomerId: _billing, ...safeUser } = updated;
       res.json(safeUser);
@@ -273,7 +283,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (id === req.session.userId) {
         return res.status(400).json({ message: "Cannot delete your own account" });
       }
-      const deleted = await storage.deleteUser(id);
+      const deleted = await changeAccess(req.session.userId!,id,null);
       if (!deleted) return res.status(404).json({ message: "User not found" });
       res.status(204).send();
     } catch (error) {

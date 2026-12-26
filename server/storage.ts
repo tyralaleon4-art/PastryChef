@@ -1,7 +1,8 @@
+import {accessSnapshot} from "./owner";
 import { annualPlan } from "@shared/subscription";
 import { seedCatalog } from "./catalog";
 import { 
-  users, 
+  users,accessHistory,
   categories, 
   ingredientCategories,
   ingredients, 
@@ -46,7 +47,7 @@ export interface IStorage {
   // Users
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
-  createUser(user: InsertUser): Promise<User>;
+  createUser(user: InsertUser,actor?:string): Promise<User>;
   updateUser(id: string, data: Partial<InsertUser>): Promise<User | undefined>;
   deleteUser(id: string): Promise<boolean>;
   getAllUsers(): Promise<User[]>;
@@ -162,7 +163,7 @@ export class DatabaseStorage implements IStorage {
         if (duplicate) return "EMAIL_TAKEN" as const;
       }
       const [account] = await tx.insert(users).values({
-        username, email, displayName, password: passwordHash, role: "user", subscriptionStatus: "trial",
+        username, email, displayName, password: passwordHash, role: "user", subscriptionStatus: "trial",trialStartedAt:new Date(),
         subscriptionExpiresAt: new Date(Date.now() + annualPlan.trialDays * 86400000),
       }).onConflictDoNothing().returning();
       if (!account) return "USERNAME_TAKEN" as const;
@@ -171,10 +172,11 @@ export class DatabaseStorage implements IStorage {
     });
   }
 
-  async createUser(insertUser: InsertUser): Promise<User> {
+  async createUser(insertUser: InsertUser,actor?:string): Promise<User> {
     return db.transaction(async tx => {
       const [user] = await tx.insert(users).values(insertUser).returning();
       await seedCatalog(tx, user.id);
+      if(actor)await tx.insert(accessHistory).values({actor,target:user.id,after:accessSnapshot(user)});
       return user;
     });
   }
