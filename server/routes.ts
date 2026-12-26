@@ -1,3 +1,4 @@
+import {registerStudio,studioFor} from "./studio";
 import {registerOwner,changeAccess} from "./owner";
 import {db} from "./db";
 import {users} from "@shared/schema";
@@ -62,6 +63,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     return requireSubscription(req, res, next);
   });
   registerOwner(app);
+  registerStudio(app);
   registerIngredientMergeRoutes(app);
   registerRecipeSharing(app);
   registerRecipeProtection(app);
@@ -927,16 +929,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { id } = req.params;
       const plan = await storage.getProductionPlan(id, req.session.userId!);
       if (!plan) return res.status(404).json({ message: "Production plan not found" });
-      const [user, recipes] = await Promise.all([
+      const [user, recipes,studio] = await Promise.all([
         storage.getUser(req.session.userId!),
         storage.getRecipes(req.session.userId!),
+        req.session.userRole==="demo"?undefined:studioFor(req.session.userId!),
       ]);
       const html = renderProductionPlanPrint(
         plan,
         new Map(recipes.map((recipe) => [recipe.id, recipe])),
         (req.session.demoLanguage ?? user?.language) === "en" ? "en" : "pl",
+        studio,
       );
 
+      res.set("Cache-Control","private,no-store");
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       res.send(html);
     } catch (error) {

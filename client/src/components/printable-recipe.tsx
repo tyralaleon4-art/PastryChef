@@ -1,3 +1,4 @@
+import type {Studio} from "@shared/studio";
 import { portionQuantity } from "@shared/portions";
 import { forwardRef } from "react";
 import type { RecipeWithDetails } from "@shared/schema";
@@ -23,6 +24,7 @@ export interface PrintableIngredient {
 
 interface PrintableRecipeProps {
   recipe: RecipeWithDetails;
+  studio?:Studio;
   author: string;
   language: string;
   scaledIngredients: PrintableIngredient[];
@@ -39,7 +41,7 @@ interface PrintableRecipeProps {
 
 const PrintableRecipe = forwardRef<HTMLDivElement, PrintableRecipeProps>(({
   recipe,
-  author,
+  author,studio,
   language,
   scaledIngredients,
   targetPortions, preciseQuantities,
@@ -137,8 +139,9 @@ const PrintableRecipe = forwardRef<HTMLDivElement, PrintableRecipeProps>(({
 
       <div className="pp-header">
         <div className="pp-brand">
-          <img className="pp-logo" src="/logo-pastry-pro-light.png?v=2" alt={BRANDING.productName} />
+          <img className="pp-logo" src={studio?.logo||"/logo-pastry-pro-light.png?v=2"} alt={studio?.logo?studio.name:BRANDING.productName} />
           <div>
+            {studio?.name&&<div className="pp-studio">{studio.name}</div>}
             <h1 className="pp-title">{recipe.name}</h1>
             {subtitle && <p className="pp-subtitle">{subtitle}</p>}
           </div>

@@ -1,3 +1,4 @@
+import {useStudio} from "./studio";
 import { batchPortions, portionQuantity, portionScale } from "@shared/portions";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -65,6 +66,7 @@ export default function RecipeScaleDialog({
   const [readyPdfFile, setReadyPdfFile] = useState<File | null>(null);
   const { toast } = useToast();
   const { user } = useAuth();
+  const studio=useStudio(open);
   const printRef = useRef<HTMLDivElement>(null);
   const isPolish = user?.language?.toLowerCase().startsWith("pl") ?? true;
   const language = isPolish ? "pl" : "en";
@@ -412,7 +414,7 @@ export default function RecipeScaleDialog({
   useEffect(() => {
     setReadyPdfFile(null);
     setExportStatus("");
-  }, [pricedPortions, selectedRecipe, baseInputValue, targetInput, selectedRecipeId, targetWeight, targetUnit, scaleMode, baseDiameter, targetDiameter]);
+  }, [studio.data,user?.id,pricedPortions, selectedRecipe, baseInputValue, targetInput, selectedRecipeId, targetWeight, targetUnit, scaleMode, baseDiameter, targetDiameter]);
 
   const deliverPdf = async (pdf: jsPDF, fileName: string) => {
     const blob = pdf.output("blob");
@@ -495,6 +497,7 @@ export default function RecipeScaleDialog({
           throw new Error("Printable recipe not available");
         }
         await printDocument.fonts.ready;
+        await Promise.all(Array.from(element.querySelectorAll('img')).map(img=>img.decode()));
 
         // Keep long recipes sharp without exceeding the iOS Safari canvas limit (~16.7 MP).
         const maxScale = Math.sqrt(15_000_000 / (PRINT_WIDTH_PX * element.offsetHeight));
@@ -503,7 +506,7 @@ export default function RecipeScaleDialog({
         // Blocks that must not be cut in half by a page boundary.
         const elementTop = element.getBoundingClientRect().top;
         const blocks = Array.from(
-          element.querySelectorAll<HTMLElement>("tr, .pp-step, .pp-allergens, .pp-kpis, .pp-section-title, .pp-footer"),
+          element.querySelectorAll<HTMLElement>(".pp-header, tr, .pp-step, .pp-allergens, .pp-kpis, .pp-section-title, .pp-footer"),
         ).map((block) => {
           const rect = block.getBoundingClientRect();
           // A section title stays with the first lines that follow it.
@@ -830,7 +833,7 @@ export default function RecipeScaleDialog({
                     variant="outline"
                     size="sm"
                     onClick={handlePdfExport}
-                    disabled={isExporting}
+                    disabled={isExporting||studio.isFetching||studio.isError}
                     data-testid="button-print-scaled-recipe"
                   >
                     <FileText size={14} className="mr-1" />
@@ -842,6 +845,7 @@ export default function RecipeScaleDialog({
                   </Button>
                 </div>
               </div>
+              {studio.isError&&<Button variant="outline" onClick={()=>studio.refetch()}>{isPolish?"Nie wczytano pracowni. Ponów":"Studio unavailable. Retry"}</Button>}
               {exportStatus && (
                 <p className="mb-3 text-xs text-muted-foreground" role="status" data-testid="pdf-export-status">
                   {exportStatus}
@@ -917,6 +921,7 @@ export default function RecipeScaleDialog({
           <PrintableRecipe
             ref={printRef}
             recipe={selectedRecipe}
+            studio={studio.data}
             author={author}
             language={language}
             scaledIngredients={scaledIngredients}

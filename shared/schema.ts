@@ -474,3 +474,8 @@ export const accessHistory=pgTable('access_history',{
 export const notices=pgTable('notices',{
  id:varchar('id').primaryKey().default(sql`gen_random_uuid()`),actor:text('actor').notNull(),body:text('body').notNull(),expiresAt:timestamp('expires_at',{withTimezone:true}).notNull(),
 });
+
+export const studios=pgTable('studios',{
+ userId:varchar('user_id').primaryKey().references(()=>users.id,{onDelete:'cascade'}),
+ settings:jsonb('settings').$type<import('./studio').Studio>().notNull(),
+});

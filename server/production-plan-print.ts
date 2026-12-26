@@ -1,3 +1,4 @@
+import type {Studio} from "@shared/studio";
 import type { ProductionPlanWithDetails, RecipeWithDetails } from "@shared/schema";
 import { PRINT_CSS } from "@shared/printTheme";
 import { expandRecipeToBaseIngredients, getRecipeBaseWeightGrams } from "@shared/recipeMetrics";
@@ -22,6 +23,7 @@ export function renderProductionPlanPrint(
   plan: ProductionPlanWithDetails,
   recipeMap: Map<string, RecipeWithDetails>,
   language: "pl" | "en",
+  studio?:Studio,
 ): string {
   const t = LABELS[language];
   const locale = language === "en" ? "en-US" : "pl-PL";
@@ -129,8 +131,9 @@ export function renderProductionPlanPrint(
 <main class="pp-print">
   <div class="pp-header">
     <div class="pp-brand">
-      <img class="pp-logo" src="/logo-pastry-pro-light.png?v=2" alt="Pastry Pro">
+      <img class="pp-logo" src="${escapeHtml(studio?.logo||'/logo-pastry-pro-light.png?v=2')}" alt="${escapeHtml(studio?.logo?studio.name:'Pastry Pro')}">
       <div>
+        ${studio?.name?`<div class="pp-studio">${escapeHtml(studio.name)}</div>`:''}
         <h1 class="pp-title">${escapeHtml(plan.name)}</h1>
         ${plan.description ? `<p class="pp-subtitle">${escapeHtml(plan.description)}</p>` : ""}
       </div>

@@ -1,3 +1,4 @@
+import {StudioCard} from "@/components/studio";
 import {AiUsage} from "@/components/ai-usage";
 import { MySubscription } from "@/components/subscription";
 import { Link, useSearch } from 'wouter';
@@ -109,7 +110,7 @@ export default function Settings() {
   return (
     <div className="flex h-screen overflow-hidden">
       <Sidebar />
-      <main className="flex-1 overflow-y-auto pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0">
+      <main className="min-w-0 flex-1 overflow-y-auto scroll-pb-[calc(6rem+env(safe-area-inset-bottom))] pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0 md:scroll-pb-0">
         <Header
           title={t("settings.title")}
           subtitle={t("settings.subtitle")}
@@ -142,6 +143,7 @@ export default function Settings() {
             </CardContent>
           </Card>
 
+          {user&&!user.isDemo&&<StudioCard key={user.id}/>}
           {user&&!user.isDemo&&<AiUsage accountId={user.id}/>}
           <InstallAppDialog placement="settings" />
           {/* Profile */}

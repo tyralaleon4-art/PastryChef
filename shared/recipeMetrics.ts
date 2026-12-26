@@ -248,17 +248,21 @@ export function calculatePricing(params: {
   packagingCost?: number;
   overheadCost?: number;
   portions: number;
+  hourlyRate?:number;
+  minutes?:number;
+  marginPercent?:number|null;
   targetFoodCostPercent: number;
   vatRatePercent: number;
 }): PricingCalculation {
   const cost = (amount = 0) => Number.isFinite(amount) ? Math.max(0, amount) : 0;
-  const totalProductionCost = cost(params.totalCost) + cost(params.packagingCost) + cost(params.overheadCost);
+  const totalProductionCost = cost(params.totalCost) + cost(params.packagingCost) + cost(params.overheadCost) + cost(params.hourlyRate)*cost(params.minutes)/60;
   const portions = Number.isFinite(params.portions) && params.portions > 0 ? params.portions : 1;
   const foodCostPct = Number(params.targetFoodCostPercent);
   const vatRate = Math.max(0, Number(params.vatRatePercent) || 0);
 
   const costPerPortion = totalProductionCost / portions;
-  const suggestedNetTotal = foodCostPct > 0 ? totalProductionCost / (foodCostPct / 100) : 0;
+  const margin=params.marginPercent;
+  const suggestedNetTotal = margin!=null&&margin>=0&&margin<100 ? totalProductionCost/(1-margin/100) : foodCostPct > 0 ? totalProductionCost / (foodCostPct / 100) : 0;
   const suggestedNetPerPortion = suggestedNetTotal / portions;
   const vatMultiplier = 1 + vatRate / 100;
   const suggestedGrossTotal = suggestedNetTotal * vatMultiplier;

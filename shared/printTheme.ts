@@ -22,7 +22,10 @@ export const PRINT_CSS = `
     white-space: nowrap;
   }
 
+  .pp-print .pp-brand > div {min-width:0;overflow-wrap:anywhere}
+  .pp-print .pp-studio {font-size:13px;font-weight:600;margin-bottom:5px;overflow-wrap:anywhere;}
   .pp-print .pp-header {
+    break-inside: avoid;page-break-inside: avoid;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -31,7 +34,7 @@ export const PRINT_CSS = `
     border-bottom: 1.5px solid #2B1B17;
   }
   .pp-print .pp-brand { display: flex; align-items: center; gap: 16px; min-width: 0; }
-  .pp-print .pp-logo { display: block; height: 54px; width: auto; flex-shrink: 0; mix-blend-mode: multiply; }
+  .pp-print .pp-logo { display: block; max-height: 54px; max-width: 108px; height:auto; width:auto; flex-shrink:0; }
   .pp-print .pp-title {
     font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     font-size: 23px;
