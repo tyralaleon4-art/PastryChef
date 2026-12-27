@@ -5,3 +5,4 @@
 - [Recipe PDF capture](recipe-pdf-capture.md) — html2canvas quirks: baseline override, no blend modes, page cuts at block edges.
 - [AI availability](ai-availability.md) — verify the model against the configured development provider before relying on older AI routes.
 - [Portable npm lockfile](render-npm.md) — check newly resolved dependencies for workspace-only hosts before Render builds.
+- [Instagram Pastry Pro](instagram.md) — karuzele o problemach pracowni i rozwiązaniach w aplikacji, ze zdjęciami autora.

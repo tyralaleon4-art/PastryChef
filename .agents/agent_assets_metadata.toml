@@ -154,3 +154,45 @@ mtime_ms = 1798391872156
 storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/60701b32-42a9-4b7c-9f93-381e8d67f7e8/20293c99-9008-41e4-b82d-c885e8a93a15"
 storage_version_token = "1798391879946212"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "wMwhhtCQ9bz7fNIlhOmWx"
+uri = "file://generated-artifacts/Rant.jpg"
+type = "image"
+title = "Przykład: klient zmienia rozmiar tortu"
+description = "Wszystkie 5 slajdów obok siebie."
+logical_id = "dfd27536-5319-4eb5-986e-dc6e317078ff"
+content_hash = "sha256:f96ee74095ab326836c5fdf6b1cc8f7e2c5508fe1eede0d1c8f527f1fed65f0b"
+size = 187831
+mtime_ms = 1798392514056
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/dfd27536-5319-4eb5-986e-dc6e317078ff/c7a41c1a-0305-42c5-973c-efc9eca1922c"
+storage_version_token = "1798392526776024"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "tlQYdlEl4u8kxzX_qfED5"
+uri = "file://generated-artifacts/Karuzele.html"
+type = "html"
+title = "Przesuwaj karuzele na telefonie"
+description = "9 postów do obejrzenia slajd po slajdzie wraz z opisami."
+logical_id = "88b4a904-cbbf-438b-b8ce-51623be9fc5c"
+content_hash = "sha256:7e245df9d3936e9730ad63b382dbad831418534d0b0134140488593a7956a004"
+size = 4859262
+mtime_ms = 1798392513656
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/88b4a904-cbbf-438b-b8ce-51623be9fc5c/4155700b-5d0c-4480-939a-381020d7995f"
+storage_version_token = "1798392527430328"
+content_type = "text/html"
+
+[[outputs]]
+id = "lN0vzRjDjl7niw-XfO9eL"
+uri = "file://generated-artifacts/Pastry-Pro-45-slajdow.zip"
+type = "unspecified"
+title = "Pastry Pro • pobierz komplet na Instagram"
+description = "9 folderów po 5 slajdów, opisy oraz osobne grafiki i instrukcje do ankiet."
+logical_id = "ba32f163-f779-4845-b97f-9c54a1f2b3ee"
+content_hash = "sha256:eabb12269207ce7ddebf843be357599fc0011bb51e463536b5e7605e8b2a8be4"
+size = 13769893
+mtime_ms = 1798392513648
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/ba32f163-f779-4845-b97f-9c54a1f2b3ee/3a53b096-44ec-4063-8565-d2930c408080"
+storage_version_token = "1798392528255699"
+content_type = "application/octet-stream"
