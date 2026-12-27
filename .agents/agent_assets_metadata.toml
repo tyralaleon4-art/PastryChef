@@ -210,3 +210,59 @@ mtime_ms = 1798395390473
 storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/d4ff8014-f704-49b6-b825-79c1b9b250cc/16a2762e-508e-4677-87ba-f3b8b96b8d54"
 storage_version_token = "1798395408865859"
 content_type = "text/html"
+
+[[outputs]]
+id = "Kv7j13RePd1nqyBZ4-Ac0"
+uri = "file://generated-artifacts/Instagram/Premiera/Post/01.jpg"
+type = "image"
+title = "Okładka premiery"
+description = "Twoje zdjęcie z dekorowania deseru."
+logical_id = "dce6779c-3743-4f40-bf60-3126f99ccf15"
+content_hash = "sha256:7673623d6c54be349e99728aa01c8e8609e9442e91e83913dbaacfc33afacf07"
+size = 332274
+mtime_ms = 1798395752150
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/dce6779c-3743-4f40-bf60-3126f99ccf15/62177139-c808-487a-a55d-cc3e8564e282"
+storage_version_token = "1798395785104676"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "pbjlg2BAp3u7rrxpKUEFi"
+uri = "file://generated-artifacts/Premiera-slajdy.jpg"
+type = "image"
+title = "Karuzela • slajdy 2–7"
+description = "Podgląd dalszej części wspólnego posta."
+logical_id = "fbd9fe34-cfe2-4fc0-b889-cda91f46e5d7"
+content_hash = "sha256:7d3e373c8c43b837820b3487def736a76d53d0e1423344951f6a27c89cb8171f"
+size = 558741
+mtime_ms = 1798395777914
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/fbd9fe34-cfe2-4fc0-b889-cda91f46e5d7/3eaff776-975d-46be-af52-187c2789c1f1"
+storage_version_token = "1798395785711125"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "eshLUbnJcmUAVbsvokJaH"
+uri = "file://generated-artifacts/Relacje-premiera.jpg"
+type = "image"
+title = "5 relacji na dzień premiery"
+description = "Podgląd kolejności zdjęć z miejscem na ankiety i link."
+logical_id = "ea896e71-0ac5-4d93-9a64-1a0834a18a74"
+content_hash = "sha256:8a265ffdd734737a8e69823bc9d8cfa3307fa7b575c8be0c5a10c1d4bbb1fd51"
+size = 118861
+mtime_ms = 1798395719046
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/ea896e71-0ac5-4d93-9a64-1a0834a18a74/d760fa5c-d393-4e61-8f78-e2ad41cf0539"
+storage_version_token = "1798395786308046"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "X6iwkQNjEPDCTRBF9Nf3p"
+uri = "file://generated-artifacts/Pastry-Pro-Premiera.zip"
+type = "unspecified"
+title = "Pobierz cały pakiet premierowy"
+description = "7 slajdów, 5 relacji, opis do wklejenia i instrukcja na oba konta."
+logical_id = "2e506038-9cb7-4ed7-a07a-0257a85362fb"
+content_hash = "sha256:76d38bf375bb0ce31c9c4fba041c25133cefb0728b00e306eac8471937a58ff3"
+size = 3973695
+mtime_ms = 1798395778086
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/2e506038-9cb7-4ed7-a07a-0257a85362fb/21eefadb-76ec-4f71-8e95-11b755ab84b0"
+storage_version_token = "1798395786945737"
+content_type = "application/octet-stream"
