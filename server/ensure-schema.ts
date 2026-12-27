@@ -136,6 +136,8 @@ export async function ensureRuntimeSchema(): Promise<void> {
       CREATE INDEX IF NOT EXISTS idx_ingredients_owner ON ingredients(user_id);
       CREATE INDEX IF NOT EXISTS idx_ingredient_categories_owner ON ingredient_categories(user_id);
     `);
+    await migrationPool.query(`CREATE TABLE IF NOT EXISTS starter_kit(id integer PRIMARY KEY,version integer NOT NULL,document jsonb NOT NULL);
+      CREATE TABLE IF NOT EXISTS starter_copies(user_id varchar NOT NULL REFERENCES users(id) ON DELETE CASCADE,source text NOT NULL,local_id varchar NOT NULL,PRIMARY KEY(user_id,source))`);
     const client = await migrationPool.connect();
     try { await splitCatalog(client); } finally { client.release(); }
     console.log("[schema] Runtime schema is ready");

@@ -43,6 +43,14 @@ export const categories = pgTable("categories", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const starterKit=pgTable('starter_kit',{
+  id:integer('id').primaryKey(),version:integer('version').notNull(),document:jsonb('document').notNull(),
+});
+export const starterCopies=pgTable('starter_copies',{
+  userId:varchar('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
+  source:text('source').notNull(),localId:varchar('local_id').notNull(),
+},t=>[primaryKey({columns:[t.userId,t.source]})]);
+
 export const catalogStarter = pgTable("catalog_starter", {
   id: integer("id").primaryKey(),
   categories: jsonb("categories").notNull(),
@@ -426,6 +434,7 @@ export type InsertMessage = z.infer<typeof insertMessageSchema>;
 
 // Complex types for API responses
 export type RecipeWithDetails = Recipe & {
+  starterGift?:boolean;
   category: Category | null;
   recipeIngredients: (RecipeIngredient & { ingredient: Ingredient })[];
   recipeSubrecipes?: RecipeSubrecipeWithChild[];

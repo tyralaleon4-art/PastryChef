@@ -284,6 +284,7 @@ export default function Recipes() {
 
   const { data: recipes = [], isLoading } = useQuery<RecipeWithDetails[]>({ queryKey: ["/api/recipes"] });
   const { data: categories = [] } = useQuery<Category[]>({ queryKey: ["/api/categories"] });
+  const giftCount = recipes.filter(r=>r.starterGift).length;
   const recipeMap = useMemo(() => new Map(recipes.map((r) => [r.id, r])), [recipes]);
 
   const duplicateRecipe = useMutation({
@@ -333,7 +334,7 @@ export default function Recipes() {
   }, [ingredientIds, search, categoryFilter, dietaryFilters]);
   const filteredRecipes = useMemo(() => recipes.filter(recipe => {
     const matchesSearch = matchesRecipe(recipe, ingredientIndex.get(recipe.id)!, search, ingredientIds);
-    const matchesCategory = !categoryFilter || categoryFilter === "all" || recipe.categoryId === categoryFilter;
+    const matchesCategory = categoryFilter === "gifts" ? recipe.starterGift : !categoryFilter || categoryFilter === "all" || recipe.categoryId === categoryFilter;
     const matchesDietary =
       (!dietaryFilters.vegan || recipe.isVegan) &&
       (!dietaryFilters.glutenFree || recipe.isGlutenFree) &&
@@ -381,6 +382,12 @@ export default function Recipes() {
         />
 
         <div className="px-4 md:px-6 py-4 border-b bg-background/80 backdrop-blur-sm">
+          {giftCount>0 && <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-muted p-3 text-sm">
+            <Button size="sm" variant={categoryFilter==='gifts'?'default':'outline'} onClick={()=>{setSearch('');setIngredientIds([]);setDietaryFilters({vegan:false,glutenFree:false,lactoseFree:false});setCategoryFilter(categoryFilter==='gifts'?'all':'gifts')}}>
+              {categoryFilter==='gifts' ? (isPl?'Pokaż wszystkie':'Show all') : (isPl?'Od Pastry Pro':'From Pastry Pro')+` (${giftCount})`}
+            </Button>
+            <span>{isPl?'Darmowe receptury • przed wyceną uzupełnij ceny 0 zł i sprawdź alergeny.':'Free recipes • fill in zero prices and check allergens before costing.'}</span>
+          </div>}
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative basis-full lg:basis-96 grow">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} />
@@ -401,6 +408,7 @@ export default function Recipes() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">{t("recipes.allCategories")}</SelectItem>
+                {giftCount>0 && <SelectItem value="gifts">{isPl?"Od Pastry Pro":"From Pastry Pro"}</SelectItem>}
                 {categories.map(cat => (
                   <SelectItem key={cat.id} value={cat.id}>{cat.name}</SelectItem>
                 ))}

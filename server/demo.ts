@@ -1,4 +1,6 @@
 import type { Express } from 'express';
+import {deliver} from './starter-delivery';
+import {readKit} from './starter-kit';
 import { eq, sql } from 'drizzle-orm';
 import { users, categories, ingredients, recipes, recipeIngredients, recipeSubrecipes, productionPlans, productionPlanRecipes } from '@shared/schema';
 import { db } from './db';
@@ -80,6 +82,12 @@ export function prepareDemo() {
     if (account.role !== 'demo' || account.username !== username || account.password !== disabledPassword) return null;
     const [recipe] = await tx.select({id:recipes.id}).from(recipes).where(eq(recipes.userId,account.id)).limit(1);
     if (!recipe) await seed(tx,account.id);
+    const [done]=(await tx.execute(sql`SELECT 1 FROM starter_copies WHERE user_id=${account.id} AND source='demo-initial'`)).rows;
+    if(!done){
+      const {document}=await readKit(tx);
+      await deliver(tx,[account],document,true,[],true);
+      await tx.execute(sql`INSERT INTO starter_copies(user_id,source,local_id) VALUES(${account.id},'demo-initial',${account.id})`);
+    }
     return account;
   });
 }

@@ -1,3 +1,4 @@
+import {registerStarter} from "./starter-routes";
 import {registerCheckout} from "./checkout";
 import {registerPasswordReset} from "./password-reset";
 import { legalReady, termsVersion } from "@shared/legal";
@@ -7,8 +8,8 @@ import {registerFirstSteps} from "./first-steps";
 import {registerStudio,studioFor} from "./studio";
 import {registerOwner,changeAccess} from "./owner";
 import {db} from "./db";
-import {users} from "@shared/schema";
-import {eq} from "drizzle-orm";
+import {users,starterCopies} from "@shared/schema";
+import {eq,and,like} from "drizzle-orm";
 import { registerSubscriptionContact } from "./subscription-contact";
 import { registerRecipeProtection } from "./recipe-protection";
 import { registerDemo } from "./demo";
@@ -72,6 +73,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     return requireSubscription(req, res, next);
   });
   registerOwner(app);
+  registerStarter(app);
   registerStudio(app);
   registerFirstSteps(app);
   registerIngredientMergeRoutes(app);
@@ -584,7 +586,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.session.userId!;
       const { search, categoryId } = req.query;
       const recipeList = await storage.getRecipes(userId, search as string, categoryId as string);
-      res.json(recipeList);
+      const gifts=await db.select({id:starterCopies.localId}).from(starterCopies).where(and(eq(starterCopies.userId,userId),like(starterCopies.source,'r:%')));
+      const ids=new Set(gifts.map(g=>g.id));
+      res.json(recipeList.map(r=>ids.has(r.id)?{...r,starterGift:true}:r));
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch recipes" });
     }

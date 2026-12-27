@@ -14,7 +14,7 @@ import type { RecipeWithDetails } from '@shared/schema';
 test('demo: isolated data, restored sessions, pricing, read-only API and repeat entry', async t => {
   t.after(() => pool.end());
   await db.transaction(async tx => {
-    for (const name of ['users','ingredients','categories','ingredient_categories','recipes','recipe_ingredients',
+    for (const name of ['starter_kit','starter_copies','users','ingredients','categories','ingredient_categories','recipes','recipe_ingredients',
       'recipe_subrecipes','production_plans','production_plan_recipes']) {
       await tx.execute(sql.raw(`CREATE TEMP TABLE ${name} (LIKE public.${name} INCLUDING ALL) ON COMMIT DROP`));
     }

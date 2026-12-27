@@ -12,7 +12,7 @@ test('private catalogs: existing data, independent edits, fresh accounts and imp
   const client = await pool.connect();
   try {
     const q = client.query.bind(client);
-    for (const table of ['users','ingredients','ingredient_categories','recipes','recipe_ingredients','inventory_logs','recipe_subrecipes','categories']) {
+    for (const table of ['starter_kit','starter_copies','users','ingredients','ingredient_categories','recipes','recipe_ingredients','inventory_logs','recipe_subrecipes','categories']) {
       await q(`CREATE TEMP TABLE ${table} (LIKE public.${table} INCLUDING ALL)`);
     }
     await q(`CREATE TEMP TABLE catalog_starter(id integer PRIMARY KEY, categories jsonb, ingredients jsonb);

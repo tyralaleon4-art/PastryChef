@@ -18,6 +18,7 @@ test('public signup, session, trial, duplicates and subsequent login', async t =
     await tx.execute(sql`CREATE TEMP TABLE users (LIKE public.users INCLUDING ALL) ON COMMIT DROP`);
     await tx.execute(sql`CREATE TEMP TABLE ingredients (LIKE public.ingredients INCLUDING DEFAULTS) ON COMMIT DROP`);
     await tx.execute(sql`CREATE TEMP TABLE ingredient_categories (LIKE public.ingredient_categories INCLUDING DEFAULTS) ON COMMIT DROP`);
+    for(const table of ['starter_kit','starter_copies'])await tx.execute(sql.raw(`CREATE TEMP TABLE ${table}(LIKE public.${table} INCLUDING ALL) ON COMMIT DROP`));
     await tx.execute(sql`CREATE TEMP TABLE catalog_starter (id integer, categories jsonb, ingredients jsonb) ON COMMIT DROP`);
     await tx.execute(sql`INSERT INTO catalog_starter VALUES (1,'[{"id":"cat","name":"Test"}]','[{"name":"Sugar","category_id":"cat","unit":"g","cost_per_unit":8}]')`);
     t.mock.method(db, 'transaction', tx.transaction.bind(tx));
