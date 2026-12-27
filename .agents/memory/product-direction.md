@@ -5,6 +5,10 @@ description: Durable product and account-isolation decisions for the Pastry Pro 
 
 # Pastry Pro — product direction
 
+„Docelowo widzę to mniej więcej tak jak jest” — priorytetem jest sprzedaż obecnej wersji.
+**Why:** użytkownik chce, żeby aplikacja zaczęła się sprzedawać.
+**How to apply:** nie zakładaj, że celem jest rozbudowa o zarządzanie całą pracownią lub kolejne poziomy dostępu.
+
 The app is being sold commercially to Polish patisserie / commercial-kitchen
 clients as **monthly or yearly per-user access**. Users can sign up for a 30-day trial without a card, or try an isolated read-only demo without registration.
 
