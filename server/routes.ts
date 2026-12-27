@@ -1,3 +1,4 @@
+import {registerCheckout} from "./checkout";
 import {registerPasswordReset} from "./password-reset";
 import { legalReady, termsVersion } from "@shared/legal";
 import { registerEmailVerification, sendVerification } from "./email-verification";
@@ -65,6 +66,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerPasswordReset(app);
   registerEmailVerification(app);
   registerSubscriptionContact(app);
+  registerCheckout(app);
   app.use("/api", (req, res, next) => {
     if (/^\/(auth|public)(\/|$)/i.test(req.path)) return next();
     return requireSubscription(req, res, next);

@@ -1,3 +1,5 @@
+import {registerStripeWebhook} from "./webhookHandlers";
+import {initCheckout} from "./checkout";
 import express, { type Request, Response, NextFunction } from "express";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
@@ -16,6 +18,7 @@ app.use(["/share", "/api/public/recipes", "/api/recipes/:id/share"], (_req, res,
   res.set({ "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex, nofollow" });
   next();
 });
+registerStripeWebhook(app);
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
@@ -59,6 +62,7 @@ app.use((req, res, next) => {
   await ensureRuntimeSchema();
   const server = await registerRoutes(app);
   startReminders();
+  void initCheckout();
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;

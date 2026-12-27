@@ -29,7 +29,7 @@ export const annualPlan: {
   trialDays: number;
   contact: string;
 } = {
-  price: 499,
+  price: 599,
   vat: "pending",
   trialDays: 30,
   contact: "",
@@ -51,8 +51,8 @@ export function taxNote(pl: boolean, preview: boolean) {
   if (annualPlan.vat === "pending")
     return preview
       ? pl
-        ? "Propozycja • cena i VAT do potwierdzenia"
-        : "Preview • price and VAT pending confirmation"
+        ? "Tryb testowy • VAT do potwierdzenia"
+        : "Test mode • VAT pending confirmation"
       : "";
   return annualPlan.vat === "gross"
     ? pl

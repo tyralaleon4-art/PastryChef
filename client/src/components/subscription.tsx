@@ -1,3 +1,4 @@
+import {TestCheckout} from "./test-checkout";
 import { Link, useSearch } from "wouter";
 import { CalendarDays, Check, ArrowRight } from "lucide-react";
 import {
@@ -29,6 +30,7 @@ function Price({ pl, large = false }: { pl: boolean; large?: boolean }) {
   );
 }
 function terms(pl: boolean) {
+  if (preview) return pl ? "Jednorazowa opłata za 12 miesięcy. Bez automatycznego odnowienia." : "One payment for 12 months. No automatic renewal.";
   return pl
     ? "Administrator przedłuża dostęp na Twoją prośbę. Bez automatycznych opłat."
     : "The administrator renews access on request. No automatic charges.";
@@ -217,6 +219,7 @@ export function MySubscription() {
         <>
           <Price pl={pl} />
           <p className="text-sm text-muted-foreground">{terms(pl)}</p>
+          {preview && user.accessKind !== "vip" && status !== "canceled" && (until || blocked) && <TestCheckout pl={pl} />}
           <Contact pl={pl} />
         </>
       )}
