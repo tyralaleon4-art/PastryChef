@@ -1,3 +1,4 @@
+import { normalizeIngredientText } from "@shared/ingredient-similarity";
 import {InvoiceImpact} from "@/components/invoice-impact";
 import {PhotoImport} from "@/components/photo-import";
 import { useEffect, useState } from "react";
@@ -23,6 +24,7 @@ import type { IngredientWithStock } from "@shared/schema";
 
 export default function Ingredients() {
   const [impact,setImpact]=useState<string[]>([]);
+  const [category, setCategory] = useState("");
   const [search, setSearch] = useState("");
   const [selectedExistingId, setSelectedExistingId] = useState<string | null>(null);
   const [dietaryFilters, setDietaryFilters] = useState({
@@ -36,6 +38,7 @@ export default function Ingredients() {
   const queryClient = useQueryClient();
   const useExistingIngredient = (ingredient: { id: string; name: string }) => {
     setSelectedExistingId(ingredient.id);
+    setCategory("");
     setSearch(ingredient.name);
     setDietaryFilters({ vegan: false, glutenFree: false, lactoseFree: false });
   };
@@ -96,8 +99,13 @@ export default function Ingredients() {
     },
   });
 
+  const categories = new Map(ingredients.flatMap(i => i.category ? [[i.category.id, i.category.name] as const] : []));
+  const selectedCategory = categories.has(category) ? category : "";
+  const terms = normalizeIngredientText(search).split(" ");
   const filteredIngredients = ingredients.filter(ingredient => {
-    const matchesSearch = ingredient.name.toLowerCase().includes(search.toLowerCase());
+    if (selectedCategory && ingredient.categoryId !== selectedCategory) return false;
+    const name = normalizeIngredientText(ingredient.name);
+    const matchesSearch = terms.every(term => name.includes(term));
     const matchesDietary = 
       (!dietaryFilters.vegan || ingredient.isVegan) &&
       (!dietaryFilters.glutenFree || ingredient.isGlutenFree) &&
@@ -138,10 +146,15 @@ export default function Ingredients() {
         
         <div className="p-4 md:p-6">
           {impact.length>0&&<InvoiceImpact ids={impact} close={()=>setImpact([])}/>}
+          <p className="mb-4 text-sm leading-relaxed text-muted-foreground">
+            {language === "pl"
+              ? "Ceny startowe są przykładowe. Przed wyceną wpisz własne ceny i sprawdź alergeny oraz oznaczenia dietetyczne na etykietach."
+              : "Starter prices are examples. Enter your own prices before costing and check allergens and dietary claims against product labels."}
+          </p>
           {/* Search and Filter */}
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between mb-6 gap-4">
-            <div className="flex flex-col md:flex-row md:items-center space-y-3 md:space-y-0 md:space-x-3 flex-1">
-              <div className="relative flex-1 max-w-md">
+            <div className="flex flex-wrap items-center gap-3 flex-1">
+              <div className="relative w-full sm:flex-1 sm:min-w-56 max-w-md">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground" size={16} />
                 <Input 
                   className="pl-10" 
@@ -152,6 +165,13 @@ export default function Ingredients() {
                   data-testid="input-search-ingredients"
                 />
               </div>
+              <select aria-label={t("ingredients.category")} value={selectedCategory}
+                onChange={e => setCategory(e.target.value)}
+                className="h-10 w-full sm:w-auto sm:max-w-64 rounded-md border border-input bg-card px-3 text-base sm:text-sm">
+                <option value="">{language === "pl" ? "Wszystkie kategorie" : "All categories"}</option>
+                {Array.from(categories).sort((a,b) => a[1].localeCompare(b[1], language)).map(([id, name]) =>
+                  <option key={id} value={id}>{name}</option>)}
+              </select>
               <div className="flex flex-wrap items-center gap-4">
                 <div className="flex items-center space-x-2">
                   <Checkbox 
@@ -202,7 +222,7 @@ export default function Ingredients() {
               <Package className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
               <p className="text-muted-foreground text-lg">{t("ingredients.empty")}</p>
               <p className="text-muted-foreground text-sm mt-2">
-                {search ? t("ingredients.adjustSearch") : t("ingredients.addFirst")}
+                {ingredients.length ? t("ingredients.adjustSearch") : t("ingredients.addFirst")}
               </p>
               <AddIngredientDialog onUseExisting={useExistingIngredient}
                 trigger={

@@ -1,3 +1,5 @@
+import { starterCategories, starterIngredients } from './starter-catalog';
+import { normalizeIngredientText } from '@shared/ingredient-similarity';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -55,9 +57,24 @@ test('private catalogs: existing data, independent edits, fresh accounts and imp
     assert.equal((await storage.getIngredients('a','Sugar')).length,0);
     const fresh = await storage.createUser({username:'fresh',password:'-'});
     const starter = await storage.getIngredients(fresh.id);
-    assert.deepEqual(starter.map(i=>i.name),['Mango','Sugar']);
-    assert.equal(starter[0].costPerUnit,'23.0000');
-    assert.equal(starter[0].category?.userId,fresh.id);
+    assert.ok(starter.length >= 250);
+    assert.equal(starter.length, starterIngredients.length);
+    assert.equal(new Set(starter.map(i => normalizeIngredientText(i.name))).size, starter.length);
+    assert.equal(new Set(starter.map(i => i.category?.name)).size, starterCategories.length);
+    assert.ok(starter.every(i => i.category?.userId === fresh.id && !i.supplier && !i.expiryDate && Number(i.currentStock) === 0));
+    assert.ok(starter.every(i => Number(i.costPerUnit) > 0 && ['kg', 'szt'].includes(i.unit)));
+    assert.ok(!starter.some(i => ['Mango','Sugar','Papaya'].includes(i.name)));
+    const egg = starter.find(i => i.name === 'Jajko M')!;
+    assert.equal(egg.unit, 'szt');
+    assert.equal(Number(egg.weightPerPieceG), 50);
+    assert.deepEqual(egg.allergens, ['Jaja']);
+    await storage.updateIngredient(egg.id, {costPerUnit:'9'}, fresh.id);
+    const next = await storage.createUser({username:'another',password:'-'});
+    const otherEgg = (await storage.getIngredients(next.id)).find(i => i.name === egg.name)!;
+    assert.notEqual(otherEgg.categoryId, egg.categoryId);
+    assert.notEqual(otherEgg.id, egg.id);
+    assert.equal(otherEgg.costPerUnit, egg.costPerUnit);
+    assert.equal((await storage.getIngredients('a')).length, 2);
     await storage.addRecipeIngredient({recipeId:'ra',ingredientId:added.id,quantity:'3',unit:'g'},'a');
     assert.equal((await storage.transferRecipes('a','b')).imported,1);
     const imported = await q(`SELECT i.user_id,i.name,i.cost_per_unit FROM recipe_ingredients ri

@@ -1,3 +1,4 @@
+import { starterCategories, starterIngredients } from './starter-catalog';
 import { sql } from 'drizzle-orm';
 import type { PoolClient } from 'pg';
 import type { db } from './db';
@@ -8,23 +9,22 @@ const fields = `name, unit, cost_per_unit, supplier, allergens, is_vegan, is_glu
   protein_per_100g, fat_per_100g, carbs_per_100g, fiber_per_100g`;
 const selected = fields.split(',').map(field => `i.${field.trim()}`).join(', ');
 
+// The legacy snapshot is a migration marker only: it can contain private prices and suppliers.
 // Called within the transaction creating the account, never on login or when a list is empty.
 export async function seedCatalog(tx: Pick<typeof db, 'execute'>, userId: string) {
   await tx.execute(sql`
     WITH category_map AS MATERIALIZED (
       SELECT c.id AS source, gen_random_uuid()::varchar AS target, c.name, c.description
-      FROM catalog_starter s, jsonb_populate_recordset(null::ingredient_categories, s.categories) c
-      WHERE s.id = 1
+      FROM jsonb_populate_recordset(null::ingredient_categories, ${JSON.stringify(starterCategories)}::jsonb) c
     ), added AS (
       INSERT INTO ingredient_categories(id, user_id, name, description)
       SELECT target, ${userId}, name, description FROM category_map RETURNING id
     )
     INSERT INTO ingredients(user_id, category_id, ${sql.raw(fields)})
     SELECT ${userId}, a.id, ${sql.raw(selected)}
-    FROM catalog_starter s
-    CROSS JOIN LATERAL jsonb_populate_recordset(null::ingredients, s.ingredients) i
-    LEFT JOIN category_map m ON m.source = i.category_id
-    LEFT JOIN added a ON a.id = m.target WHERE s.id = 1`);
+    FROM jsonb_populate_recordset(null::ingredients, ${JSON.stringify(starterIngredients)}::jsonb) i
+    JOIN category_map m ON m.source = i.category_id
+    JOIN added a ON a.id = m.target`);
 }
 
 // One transaction for the initial split. The snapshot is also the durable migration marker.

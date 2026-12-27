@@ -19,6 +19,10 @@ existing per-user data isolation + admin user management: the admin manages paid
 - “niech będzie baza składników która jest na początek dla każdego konta a później każdy w swoim zakresie sobie ją rozbuduje itp”.
   **Why:** the common catalog is a starting point, not a live shared workspace.
   **How to apply:** every account (including trial accounts) can manage its own ingredients and categories. Never synchronize personal edits back into the starter set or merge across accounts. Keep recipes, inventory logs and production plans private.
+- Treat the historical starter snapshot as migration history, not a source of public ingredient defaults.
+  **Why:** it may contain private supplier prices and test data from before the split. Do not republish those values or treat sample prices as verified quotes.
+- Run integration tests and server restarts sequentially.
+  **Why:** the startup migration takes exclusive PostgreSQL locks that can deadlock with the tests that copy tables.
 - Owner communicates in Polish — respond in simple Polish.
 - Keep the chocolate-and-cream identity described in replit.md. Don't reintroduce
   the former gold accents or Playfair Display headings.

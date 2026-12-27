@@ -45,7 +45,9 @@ test('public signup, session, trial, duplicates and subsequent login', async t =
       assert.equal(user.displayName,'Studio');
       assert.equal(user.role,'user');
       const seeded = await tx.execute(sql`SELECT i.name FROM ingredients i JOIN ingredient_categories c ON i.category_id=c.id WHERE i.user_id=${user.id} AND c.user_id=${user.id}`);
-      assert.deepEqual(seeded.rows,[{name:'Sugar'}]);
+      assert.ok(seeded.rows.length >= 250);
+      assert.ok(seeded.rows.some(row => row.name === 'Masło 82%'));
+      assert.ok(!seeded.rows.some(row => row.name === 'Sugar'));
       assert.ok(user.trialStartedAt);assert.equal(user.lastLoginAt,null);
       assert.equal(user.subscriptionStatus,'trial');
       assert.ok(Math.abs(Date.parse(user.subscriptionExpiresAt)-Date.now()-30*86400000)<60000);

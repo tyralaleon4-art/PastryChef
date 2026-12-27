@@ -185,8 +185,8 @@ function ReviewPrice({ close }: { close: () => void }) {
     <div className="grid gap-4 min-w-0 text-sm">
       <p>
         {pl
-          ? "Porównaj cenę (za kg lub sztukę) z ostatnią fakturą. Jeśli jest inna, popraw ją w składnikach i wróć tutaj."
-          : "Compare the price (per kg or piece) with your latest invoice. If it differs, edit it in Ingredients and return here."}
+          ? "Ceny startowe są przykładowe. Porównaj cenę (za kg lub sztukę) z ostatnią fakturą. Jeśli jest inna, popraw ją w składnikach i wróć tutaj."
+          : "Starter prices are examples. Compare the price (per kg or piece) with your latest invoice. If it differs, edit it in Ingredients and return here."}
       </p>
       {isError ? (
         <Button onClick={() => refetch()}>{pl ? "Ponów" : "Retry"}</Button>

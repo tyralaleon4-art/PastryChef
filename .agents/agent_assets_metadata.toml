@@ -196,3 +196,17 @@ mtime_ms = 1798392513648
 storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/ba32f163-f779-4845-b97f-9c54a1f2b3ee/3a53b096-44ec-4063-8565-d2930c408080"
 storage_version_token = "1798392528255699"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "Mu4YPZFervQZDwBq6rmWB"
+uri = "file://generated-artifacts/Baza-startowa.html"
+type = "html"
+title = "Pastry Pro • katalog dla nowych klientów"
+description = "286 składników w 20 kategoriach. Wyszukiwarka, jednostki, przykładowe ceny i wstępne oznaczenia alergenów."
+logical_id = "d4ff8014-f704-49b6-b825-79c1b9b250cc"
+content_hash = "sha256:4cfb04fb9d252050ebdb8328f0d7e2eed344e9bd40eef1cc5b3405d68a637a53"
+size = 28993
+mtime_ms = 1798395390473
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/d4ff8014-f704-49b6-b825-79c1b9b250cc/16a2762e-508e-4677-87ba-f3b8b96b8d54"
+storage_version_token = "1798395408865859"
+content_type = "text/html"
