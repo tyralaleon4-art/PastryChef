@@ -117,7 +117,7 @@ export default function Settings() {
           subtitle={t("settings.subtitle")}
         />
 
-        <div className="p-4 md:p-6 space-y-6 max-w-2xl">
+        <div className="p-4 md:p-6 space-y-6 max-w-2xl mx-auto">
 
           <nav className="flex flex-wrap gap-1 bg-muted p-1 rounded-xl text-sm font-semibold">
             <Link className={`flex-1 text-center py-3 rounded-lg ${!subscription?'bg-card shadow-sm':''}`} aria-current={!subscription?'page':undefined} href="/settings">{language==='pl'?'Konto':'Account'}</Link>

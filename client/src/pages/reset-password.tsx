@@ -48,6 +48,7 @@ export default function ResetPassword() {
     <main className="min-h-screen login-bg grid place-items-center p-4">
       <Card className="w-full max-w-md">
         <CardContent className="space-y-4 p-6">
+          <img src="/pastry-pro-signature.png" alt="Pastry Pro" className="mx-auto h-28 w-auto object-contain" />
           <h1 className="text-xl font-bold">
             {token ? (pl ? "Ustaw nowe hasło" : "Set a new password") : (pl ? "Odzyskaj hasło" : "Recover your password")}
           </h1>

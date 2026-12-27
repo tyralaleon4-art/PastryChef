@@ -25,8 +25,6 @@ interface AuthContextType {
   user: User | null;
   isLoading: boolean;
   isAdmin: boolean;
-  showIntro: boolean;
-  finishIntro: () => void;
   login: (username: string, password: string) => Promise<void>;
   register: (username: string, password: string, email?: string, displayName?: string) => Promise<void>;
   startDemo: (language?: "pl" | "en") => Promise<void>;
@@ -38,17 +36,14 @@ const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
-  const [showIntro, setShowIntro] = useState(false);
-  const finishIntro = useCallback(() => setShowIntro(false), []);
   const state = useSyncExternalStore(subscribeLogout, logoutState);
   const pendingLogout = state && state !== 'done' ? (state === 'en' ? 'en' : 'pl') : null;
   const clearAccount = useCallback(() => {
-    finishIntro();
     void queryClient.cancelQueries();
     queryClient.removeQueries({ predicate: q => q.queryKey[0] !== "/api/auth/me" });
     queryClient.getMutationCache().clear();
     queryClient.setQueryData(["/api/auth/me"], null);
-  }, [queryClient, finishIntro]);
+  }, [queryClient]);
 
   useEffect(() => {
     if (state) clearAccount();
@@ -68,7 +63,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [state, pendingLogout, clearAccount]);
 
   const enter = (account: User) => {
-    setShowIntro(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     void queryClient.cancelQueries({ queryKey: ["/api/auth/me"] });
     queryClient.setQueryData(["/api/auth/me"], account);
     setLogoutState(null);
@@ -145,8 +139,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: state ? null : user ?? null,
       pendingLogout,
       isLoading: !state && isLoading,
-      showIntro,
-      finishIntro,
       isAdmin: !state && user?.role === "admin",
       login,
       register,

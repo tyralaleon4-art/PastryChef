@@ -68,7 +68,7 @@ export default function RecipeCard({ recipe, recipeMap }: RecipeCardProps) {
           </div>
           <div className="text-right flex-shrink-0">
             <div className="tabular-nums text-base font-bold text-secondary" data-testid={`recipe-cost-${recipe.id}`}>
-              {metrics.costPerKg.toFixed(2)} zł
+              {metrics.costPerKg.toFixed(2)} PLN
             </div>
             <div className="text-[10px] text-muted-foreground">/ kg</div>
           </div>

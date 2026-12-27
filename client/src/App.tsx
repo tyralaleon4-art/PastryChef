@@ -1,5 +1,4 @@
 import { MySubscription } from "@/components/subscription";
-import { EntryIntro } from "@/components/entry-intro";
 import { DemoBanner } from "@/components/demo-banner";
 import { accessExpired } from "@shared/subscription";
 import { Switch, Route, Redirect } from "wouter";
@@ -76,7 +75,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, EBState> {
 
 // ─── Protected Router ──────────────────────────────────────────────────────────
 function ProtectedRouter() {
-  const { user, isLoading, pendingLogout, logout, showIntro, finishIntro } = useAuth();
+  const { user, isLoading, pendingLogout, logout } = useAuth();
   const [, refresh] = useState(0);
   const [failed, setFailed] = useState(false);
   const expires = user?.subscriptionExpiresAt;
@@ -155,7 +154,6 @@ function ProtectedRouter() {
         </Switch>
       </Suspense>
       <BottomNav />
-      {showIntro && <EntryIntro onFinish={finishIntro} />}
     </>
   );
   if (!user.isDemo) return pages;

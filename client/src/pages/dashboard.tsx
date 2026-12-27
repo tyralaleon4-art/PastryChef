@@ -43,7 +43,7 @@ export default function Dashboard() {
         <div className="p-4 md:p-6 space-y-5">
           <FirstSteps recipes={recipes} createRecipe={() => newRecipe.current?.click()} />
           {/* Quick Actions Bar */}
-          <div className="flex flex-wrap gap-2.5" data-testid="dashboard-quick-actions">
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap [&_button]:h-auto [&_button]:min-h-11 [&_button]:w-full [&_button]:whitespace-normal sm:[&_button]:w-auto" data-testid="dashboard-quick-actions">
             <AddRecipeDialog
               trigger={
                 <Button className="gap-2 bg-primary hover:bg-primary/90 text-primary-foreground" ref={newRecipe} data-testid="quick-action-new-recipe">
@@ -71,15 +71,15 @@ export default function Dashboard() {
           </div>
 
           {/* Stats Overview */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
+          <div className="grid grid-cols-3 gap-2 md:gap-4">
             <Card className="bg-card border-border/80 shadow-sm overflow-hidden" data-testid="stat-total-recipes">
-              <CardContent className="p-4 md:p-5">
+              <CardContent className="p-3 md:p-5">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t("nav.recipes")}</p>
+                    <p className="text-[10px] sm:text-xs font-medium text-muted-foreground uppercase sm:tracking-wide">{t("nav.recipes")}</p>
                     <p className="tabular-nums text-3xl font-medium text-foreground mt-1">{stats?.totalRecipes ?? "—"}</p>
                   </div>
-                  <div className="w-10 h-10 bg-accent/10 rounded-xl flex items-center justify-center">
+                  <div className="w-10 h-10 bg-accent/10 rounded-xl hidden sm:flex items-center justify-center">
                     <BookOpen className="text-accent" size={18} />
                   </div>
                 </div>
@@ -87,13 +87,13 @@ export default function Dashboard() {
             </Card>
 
             <Card className="bg-card border-border/80 shadow-sm overflow-hidden" data-testid="stat-active-ingredients">
-              <CardContent className="p-4 md:p-5">
+              <CardContent className="p-3 md:p-5">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t("nav.ingredients")}</p>
+                    <p className="text-[10px] sm:text-xs font-medium text-muted-foreground uppercase sm:tracking-wide">{t("nav.ingredients")}</p>
                     <p className="tabular-nums text-3xl font-medium text-foreground mt-1">{stats?.activeIngredients ?? "—"}</p>
                   </div>
-                  <div className="w-10 h-10 bg-accent/10 rounded-xl flex items-center justify-center">
+                  <div className="w-10 h-10 bg-accent/10 rounded-xl hidden sm:flex items-center justify-center">
                     <Sprout className="text-accent" size={18} />
                   </div>
                 </div>
@@ -101,13 +101,13 @@ export default function Dashboard() {
             </Card>
 
             <Card className="bg-card border-border/80 shadow-sm overflow-hidden" data-testid="stat-categories">
-              <CardContent className="p-4 md:p-5">
+              <CardContent className="p-3 md:p-5">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t("dashboard.categories")}</p>
+                    <p className="text-[10px] sm:text-xs font-medium text-muted-foreground uppercase sm:tracking-wide">{t("dashboard.categories")}</p>
                     <p className="tabular-nums text-3xl font-medium text-foreground mt-1">{stats?.totalCategories ?? "—"}</p>
                   </div>
-                  <div className="w-10 h-10 bg-accent/10 rounded-xl flex items-center justify-center">
+                  <div className="w-10 h-10 bg-accent/10 rounded-xl hidden sm:flex items-center justify-center">
                     <Package className="text-accent" size={18} />
                   </div>
                 </div>

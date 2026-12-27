@@ -10,26 +10,45 @@ export const mailReady = () => !!process.env.RESEND_API_KEY;
 export type Mail = {
   subject: string;
   lines: string[];
+  steps?: string[];
+  note?: string;
   button?: { label: string; url: string };
 };
 const escape = (s: string) =>
   s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+// One layout for every message: app colours, tables and inline styles so that
+// Gmail, Apple Mail and Outlook draw it the same way.
 export function renderMail(mail: Mail, pl: boolean) {
-  const help = pl ? "Pytania? Napisz na" : "Questions? Write to";
+  const help = pl ? "Masz pytanie? Odpisz na tę wiadomość lub napisz na" : "Questions? Reply to this email or write to";
   const contact = "kontakt@pastrypro.pl";
-  const html = `<!doctype html><html lang="${pl ? "pl" : "en"}"><body style="margin:0;padding:24px 12px;background:#f7f3ee;font-family:Arial,sans-serif;color:#2b1b17">
-<div style="max-width:520px;margin:auto;background:#ffffff;border-radius:12px;padding:28px">
-<h1 style="font-size:20px;margin:0 0 16px">${escape(mail.subject)}</h1>
-${mail.lines.map((l) => `<p style="font-size:15px;line-height:1.6">${escape(l)}</p>`).join("")}
-${mail.button ? `<p style="margin:24px 0"><a href="${escape(mail.button.url)}" style="background:#2b1b17;color:#f7f3ee;text-decoration:none;padding:12px 20px;border-radius:8px;display:inline-block">${escape(mail.button.label)}</a></p>` : ""}
-<hr style="border:0;border-top:1px solid #e8ded3;margin:24px 0">
-<img src="${appUrl()}/pastry-pro-horizontal.png" width="220" alt="Pastry Pro by Leon Tyrała" style="display:block;border-radius:8px;max-width:100%">
-<p style="font-size:12px;color:#7a6258">${help} <a href="mailto:${contact}" style="color:#7a6258">${contact}</a><br><a href="${appUrl()}" style="color:#7a6258">${appUrl().replace(/^https?:\/\//, "")}</a></p>
-</div></body></html>`;
+  const site = appUrl().replace(/^https?:\/\//, "");
+  const serif = "Georgia,'Times New Roman',serif";
+  const sans = "-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif";
+  const steps = (mail.steps ?? [])
+    .map((step, i) => `<tr><td width="40" valign="top" style="padding:0 0 12px"><div style="width:28px;height:28px;border-radius:14px;background:#f7f3ee;color:#a47551;font:bold 14px/28px ${sans};text-align:center">${i + 1}</div></td><td valign="top" style="padding:4px 0 12px;font:15px/1.5 ${sans};color:#2b1b17">${escape(step)}</td></tr>`)
+    .join("");
+  const html = `<!doctype html><html lang="${pl ? "pl" : "en"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:#f7f3ee">
+<div style="display:none;max-height:0;overflow:hidden">${escape(mail.lines[0] ?? "")}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f7f3ee"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border:1px solid #e8ded3;border-radius:14px;overflow:hidden">
+<tr><td align="center" bgcolor="#2b1b17" style="background:#2b1b17;padding:22px 24px"><img src="${appUrl()}/pastry-pro-horizontal.png" width="240" alt="Pastry Pro by Leon Tyrała" style="display:block;border:0;max-width:100%;height:auto;color:#f7f3ee;font:20px ${serif}"></td></tr>
+<tr><td style="height:3px;background:#a47551;font-size:0;line-height:0">&nbsp;</td></tr>
+<tr><td style="padding:32px 32px 28px">
+<h1 style="margin:0 0 18px;font:normal 26px/1.3 ${serif};color:#2b1b17">${escape(mail.subject)}</h1>
+${mail.lines.map((l) => `<p style="margin:0 0 14px;font:15px/1.65 ${sans};color:#2b1b17">${escape(l)}</p>`).join("")}
+${steps ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:20px 0 0">${steps}</table>` : ""}
+${mail.button ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0 0"><tr><td bgcolor="#2b1b17" style="border-radius:10px"><a href="${escape(mail.button.url)}" style="display:inline-block;padding:14px 28px;font:bold 15px ${sans};color:#f7f3ee;text-decoration:none">${escape(mail.button.label)}</a></td></tr></table>` : ""}
+${mail.note ? `<p style="margin:22px 0 0;font:12px/1.6 ${sans};color:#7a6258">${escape(mail.note)}</p>` : ""}
+</td></tr>
+<tr><td style="padding:20px 32px 24px;border-top:1px solid #e8ded3;background:#fbf9f6;font:12px/1.7 ${sans};color:#7a6258">${help} <a href="mailto:${contact}" style="color:#7a6258">${contact}</a>.<br><a href="${appUrl()}" style="color:#a47551;text-decoration:none;font-weight:bold">${site}</a></td></tr>
+</table></td></tr></table></body></html>`;
   const text = [
+    mail.subject,
     ...mail.lines,
+    ...(mail.steps ?? []).map((step, i) => `${i + 1}. ${step}`),
     ...(mail.button ? [`${mail.button.label}: ${mail.button.url}`] : []),
+    ...(mail.note ? [mail.note] : []),
     `Pastry Pro · ${contact}`,
   ].join("\n\n");
   return { subject: mail.subject, html, text };
@@ -69,14 +88,18 @@ export const welcomeMail = (pl: boolean): Mail => ({
   lines: pl
     ? [
         `Twoje konto jest gotowe. Masz ${annualPlan.trialDays} dni za darmo, bez podawania karty.`,
-        "Na początek uzupełnij ustawienia pracowni, sprawdź ceny składników i policz pierwszą recepturę.",
-        "Jeśli to nie Ty zakładałeś konto, zignoruj tę wiadomość lub napisz do nas.",
+        "Na dobry początek:",
       ]
     : [
         `Your account is ready. You have ${annualPlan.trialDays} days free, no card required.`,
-        "Start by setting up your studio, checking ingredient prices and costing your first recipe.",
-        "If you did not create this account, ignore this message or contact us.",
+        "To get started:",
       ],
+  note: pl
+    ? "Jeśli to nie Ty zakładałeś konto, zignoruj tę wiadomość lub napisz do nas."
+    : "If you did not create this account, ignore this message or contact us.",
+  steps: pl
+    ? ["Uzupełnij ustawienia pracowni i dodaj logo.", "Sprawdź ceny składników albo wczytaj fakturę.", "Zapisz pierwszą recepturę i policz jej koszt."]
+    : ["Set up your studio and add your logo.", "Check ingredient prices or import an invoice.", "Save your first recipe and cost it."],
   button: { label: pl ? "Otwórz Pastry Pro" : "Open Pastry Pro", url: appUrl() },
 });
 

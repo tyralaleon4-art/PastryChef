@@ -114,7 +114,7 @@ export default function Ingredients() {
           title={t("ingredients.title")}
           subtitle={t("ingredients.subtitle")}
           action={
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center [&>button]:h-auto [&>button]:min-h-11 [&>button]:whitespace-normal [&>button]:w-full sm:[&>button]:w-auto">
               <PhotoImport invoice onImported={setImpact} />
               <IngredientCategoryDialog trigger={<Button variant="outline" data-testid="button-manage-ingredient-categories"><FolderCog size={16} className="mr-2" /><span className="hidden sm:inline">{t("ingredientCategories.manage")}</span><span className="sm:hidden">{t("ingredientCategories.categories")}</span></Button>} />
               <Button
