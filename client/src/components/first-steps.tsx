@@ -4,7 +4,7 @@ import { Link } from "wouter";
 import { CheckCircle2, Circle, CircleDashed, ChevronRight } from "lucide-react";
 import { statuses, type Step } from "@shared/first-steps";
 import type { Ingredient, RecipeWithDetails } from "@shared/schema";
-import { calculateRecipeMetrics } from "@shared/recipeMetrics";
+import { calculateRecipeMetrics, priceUnit } from "@shared/recipeMetrics";
 import { useI18n } from "@/i18n";
 import { useFirstSteps } from "@/hooks/use-first-steps";
 import { useStudio, StudioForm } from "./studio";
@@ -185,8 +185,8 @@ function ReviewPrice({ close }: { close: () => void }) {
     <div className="grid gap-4 min-w-0 text-sm">
       <p>
         {pl
-          ? "Porównaj cenę za kilogram z ostatnią fakturą. Jeśli jest inna, popraw ją w składnikach i wróć tutaj."
-          : "Compare the price per kilogram with your latest invoice. If it differs, edit it in Ingredients and return here."}
+          ? "Porównaj cenę (za kg lub sztukę) z ostatnią fakturą. Jeśli jest inna, popraw ją w składnikach i wróć tutaj."
+          : "Compare the price (per kg or piece) with your latest invoice. If it differs, edit it in Ingredients and return here."}
       </p>
       {isError ? (
         <Button onClick={() => refetch()}>{pl ? "Ponów" : "Retry"}</Button>
@@ -209,7 +209,7 @@ function ReviewPrice({ close }: { close: () => void }) {
       )}
       {item && (
         <>
-          <strong>{Number(item.costPerUnit)} PLN/kg</strong>
+          <strong>{Number(item.costPerUnit)} {priceUnit(item, pl)}</strong>
           <Button
             disabled={update.isPending}
             onClick={() =>

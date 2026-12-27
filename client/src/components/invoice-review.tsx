@@ -1,3 +1,4 @@
+import { isPiece, priceUnit } from "@shared/recipeMetrics";
 import { useState, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -70,8 +71,11 @@ export function InvoiceReview({
       calc,
       duplicate,
       target,
+      wrongBasis: !!item && isPiece(item) !== (line.unit === "pcs"),
+      unitLabel: priceUnit({ unit: line.unit === "pcs" ? "szt" : "kg" }, pl),
       valid:
         calc.valid &&
+        (!item || isPiece(item) === (line.unit === "pcs")) &&
         !duplicate &&
         (!!item || (choice === "new" && !!key(line.name))),
       data: {
@@ -231,7 +235,7 @@ export function InvoiceReview({
                   </option>
                   {catalog.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name} {c.supplier} · {Number(c.costPerUnit)} PLN/kg
+                      {c.name} {c.supplier} · {Number(c.costPerUnit)} {priceUnit(c, pl)}
                     </option>
                   ))}
                 </select>
@@ -286,12 +290,20 @@ export function InvoiceReview({
                   </select>
                 </label>
               </div>
+              {checks[i]?.wrongBasis && (
+                <p role="alert" className="text-amber-900">
+                  {tr(
+                    "Ten składnik ma inną podstawę ceny (sztuka albo kg). Zmień jednostkę lub wybór.",
+                    "This ingredient is priced differently (piece or kg). Change the unit or selection.",
+                  )}
+                </p>
+              )}
               {!calc.valid ? (
                 <p className="text-amber-900">
-                  {!["kg", "g"].includes(line.unit)
+                  {!line.unit
                     ? tr(
-                        "Podaj rzeczywistą masę jednej jednostki w g lub kg. Nie zgadujemy wagi sztuki ani gęstości.",
-                        "Enter the actual mass of one billed unit in g or kg. We never assume weight or density.",
+                        "Wybierz jednostkę i podaj zawartość jednej pozycji.",
+                        "Choose a unit and enter the contents of one billed item.",
                       )
                     : calc.mismatch
                       ? tr(
@@ -306,13 +318,13 @@ export function InvoiceReview({
               ) : (
                 <div className="bg-muted p-3 rounded-lg tabular-nums">
                   <p>
-                    {Number(calc.kg.toFixed(6))} kg · {calc.net.toFixed(2)}{" "}
+                    {Number(calc.kg.toFixed(6))} {line.unit === "pcs" ? tr("szt.", "pcs") : "kg"} · {calc.net.toFixed(2)}{" "}
                     {tr("netto", "net")} / {calc.gross.toFixed(2)}{" "}
                     {tr("brutto", "gross")}
                   </p>
                   <strong>
                     {data.oldPrice !== null && `${data.oldPrice} → `}
-                    {calc.price} PLN/kg{" "}
+                    {calc.price} {priceUnit({ unit: line.unit === "pcs" ? "szt" : "kg" }, pl)}{" "}
                     {data.oldPrice !== null &&
                       `(${delta > 0 ? "+" : ""}${Number(delta.toFixed(4))})`}
                   </strong>
@@ -346,7 +358,7 @@ export function InvoiceReview({
             <li key={i} className="break-words">
               {c.data.name || "—"} ·{" "}
               {c.valid
-                ? `${c.calc.price} PLN/kg`
+                ? `${c.calc.price} ${c.unitLabel}`
                 : tr("Sprawdź pozycję", "Check item")}
             </li>
           ))}

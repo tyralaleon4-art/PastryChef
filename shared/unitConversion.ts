@@ -30,24 +30,10 @@ export function convertToGrams(
       return { grams: quantity * 1000, success: true };
     
     case 'ml':
-      if (ingredient.densityGPerMl) {
-        return { grams: quantity * parseFloat(ingredient.densityGPerMl), success: true };
-      }
-      return { 
-        grams: quantity, // Fallback: assume 1ml ≈ 1g
-        success: false, 
-        missingData: `density (g/ml) for ${ingredient.name}`
-      };
+      return { grams: quantity, success: true };
     
     case 'l':
-      if (ingredient.densityGPerMl) {
-        return { grams: quantity * 1000 * parseFloat(ingredient.densityGPerMl), success: true };
-      }
-      return { 
-        grams: quantity * 1000, // Fallback: assume 1l ≈ 1kg
-        success: false, 
-        missingData: `density (g/ml) for ${ingredient.name}`
-      };
+      return { grams: quantity * 1000, success: true };
     
     case 'pcs':
     case 'piece':
@@ -55,6 +41,8 @@ export function convertToGrams(
       if (ingredient.weightPerPieceG) {
         return { grams: quantity * parseFloat(ingredient.weightPerPieceG), success: true };
       }
+      // Packaging priced per piece deliberately adds no mass.
+      if (ingredient.unit === 'szt') return { grams: 0, success: true };
       return { 
         grams: quantity * 50, // Fallback: assume 50g per piece
         success: false, 

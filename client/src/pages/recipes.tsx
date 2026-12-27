@@ -25,7 +25,7 @@ import { useToast } from "@/hooks/use-toast";
 import { allergenLabels } from "@/lib/allergens";
 import { useI18n } from "@/i18n";
 import RecipePricingSection from "@/components/recipe-pricing-section";
-import { calculateRecipeMetrics, convertIngredientToKg } from "@shared/recipeMetrics";
+import { calculateRecipeMetrics, ingredientCost } from "@shared/recipeMetrics";
 import type { RecipeWithDetails, Category } from "@shared/schema";
 
 const ROW_HEIGHT = 64;
@@ -138,7 +138,7 @@ function RecipePreviewSheet({
               </h3>
               <div className="space-y-2">
                 {recipe.recipeIngredients.map((ri, i) => {
-                  const ingCost = Number(ri.ingredient.costPerUnit) * convertIngredientToKg(Number(ri.quantity), ri.unit, ri.ingredient);
+                  const ingCost = ingredientCost(Number(ri.quantity), ri.unit, ri.ingredient);
                   return (
                     <div key={i} className="flex items-center justify-between py-2 px-3 rounded-lg bg-muted/50 hover:bg-muted transition-colors">
                       <div className="flex-1 min-w-0">

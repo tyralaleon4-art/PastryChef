@@ -18,6 +18,7 @@ import { Search, Plus, Edit, Trash2, Package, Sparkles, CheckCircle2, Loader2, F
 import { useToast } from "@/hooks/use-toast";
 import { allergenLabels } from "@/lib/allergens";
 import { useI18n } from "@/i18n";
+import { priceUnit } from "@shared/recipeMetrics";
 import type { IngredientWithStock } from "@shared/schema";
 
 export default function Ingredients() {
@@ -247,9 +248,9 @@ export default function Ingredients() {
                           </div>
                         </div>
                         <div>
-                          <div className="text-muted-foreground text-right">{t("ingredients.pricePerKg")}</div>
+                          <div className="text-muted-foreground text-right">{language === "pl" ? "Cena" : "Price"}</div>
                           <div className="mt-1 text-right tabular-nums font-medium">
-                            {Number(ingredient.costPerUnit).toFixed(2)} PLN
+                            {Number(ingredient.costPerUnit).toFixed(2)} {priceUnit(ingredient, language === "pl")}
                           </div>
                         </div>
                       </div>
@@ -332,7 +333,7 @@ export default function Ingredients() {
                   <TableRow>
                     <TableHead>{t("ingredients.name")}</TableHead>
                     <TableHead>{t("ingredients.category")}</TableHead>
-                    <TableHead className="text-right">{t("ingredientForm.pricePerKg")}</TableHead>
+                    <TableHead className="text-right">{language === "pl" ? "Cena" : "Price"}</TableHead>
                     <TableHead>{language === "pl" ? "Alergeny i dieta" : "Allergens and diet"}</TableHead>
                     <TableHead>{t("ingredients.supplier")}</TableHead>
                     <TableHead>{t("recipes.actions")}</TableHead>
@@ -354,7 +355,7 @@ export default function Ingredients() {
                         )}
                       </TableCell>
                       <TableCell className="tabular-nums text-right whitespace-nowrap">
-                        {Number(ingredient.costPerUnit).toFixed(2)} PLN
+                        {Number(ingredient.costPerUnit).toFixed(2)} {priceUnit(ingredient, language === "pl")}
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-wrap gap-1">

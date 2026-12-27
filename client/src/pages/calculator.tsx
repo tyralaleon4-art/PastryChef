@@ -12,9 +12,7 @@ export default function Calculator() {
   return (
     <div className="min-h-screen bg-background">
       <div className="flex min-h-screen md:h-screen flex-col md:flex-row md:overflow-hidden">
-        <div className="hidden md:block">
-          <Sidebar />
-        </div>
+        <Sidebar />
 
         <div className="flex-1 flex flex-col min-h-0">
           <Header

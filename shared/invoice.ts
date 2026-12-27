@@ -35,10 +35,9 @@ export function calculateLine(line: Invoice["lines"][number], basis: Basis) {
     size = decimal(line.size),
     vat = decimal(line.vat),
     discount = decimal(line.discount || "0");
-  const kg =
-    quantity *
-    size *
-    (line.unit === "kg" ? 1 : line.unit === "g" ? 0.001 : NaN);
+  // Billed amount in kg (1 l = 1 kg), or in pieces for "pcs" lines.
+  const factor = { kg: 1, l: 1, pcs: 1, g: 0.001, ml: 0.001, "": NaN }[line.unit];
+  const kg = quantity * size * factor;
   // Totals already include discounts. A pre-discount unit price is optional.
   const listed = line.unitNet
     ? money(decimal(line.unitNet) * quantity * (1 - discount / 100))

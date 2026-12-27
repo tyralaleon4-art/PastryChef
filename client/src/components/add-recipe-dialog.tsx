@@ -16,7 +16,7 @@ import { useToast } from "@/hooks/use-toast";
 import { allergenLabels } from "@/lib/allergens";
 import { useI18n } from "@/i18n";
 import RecipeCategoryDialog from "./recipe-category-dialog";
-import { calculateRecipeMetrics, convertIngredientToKg } from "@shared/recipeMetrics";
+import { calculateRecipeMetrics, convertIngredientToKg, ingredientCost, isPiece, priceUnit } from "@shared/recipeMetrics";
 import type { InsertRecipe, Category, Ingredient, RecipeWithDetails } from "@shared/schema";
 
 interface AddRecipeDialogProps {
@@ -175,9 +175,9 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
       if (ingredient && ri.quantity) {
         const quantity = Number(ri.quantity);
         const weightInKg = convertIngredientToKg(quantity, ri.unit, ingredient);
-        const ingredientCost = Number(ingredient.costPerUnit) * weightInKg;
+        const lineCost = ingredientCost(quantity, ri.unit, ingredient);
 
-        cost += ingredientCost;
+        cost += lineCost;
         weight += weightInKg;
 
         const detail = {
@@ -185,7 +185,7 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
           name: ingredient.name,
           quantity,
           unit: ri.unit,
-          cost: ingredientCost,
+          cost: lineCost,
           weightInKg,
           percentage: 0,
         };
@@ -349,7 +349,9 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
   };
 
   const updateIngredient = (index: number, field: keyof RecipeIngredientItem, value: string) => {
-    setRecipeIngredients(recipeIngredients.map((item, i) => (i === index ? { ...item, [field]: value } : item)));
+    // Piece-priced items (eggs, packaging) start in pieces.
+    const piece = field === "ingredientId" && isPiece(ingredients.find((ing) => ing.id === value));
+    setRecipeIngredients(recipeIngredients.map((item, i) => (i === index ? { ...item, [field]: value, ...(piece ? { unit: "pcs" } : {}) } : item)));
   };
 
   const removeIngredient = (index: number) => {
@@ -611,7 +613,7 @@ export default function AddRecipeDialog({ trigger, recipe, mode = "add" }: AddRe
                       <SelectContent>
                         {ingredients.map((ingredient) => (
                           <SelectItem key={ingredient.id} value={ingredient.id}>
-                            {ingredient.name} ({Number(ingredient.costPerUnit).toFixed(2)} PLN/kg)
+                            {ingredient.name} ({Number(ingredient.costPerUnit).toFixed(2)} {priceUnit(ingredient, isPl)})
                           </SelectItem>
                         ))}
                       </SelectContent>

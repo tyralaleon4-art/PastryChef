@@ -1,3 +1,4 @@
+import { isPiece } from "@shared/recipeMetrics";
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ArrowUpDown, Pencil, RotateCcw } from "lucide-react";
@@ -155,7 +156,7 @@ export default function Reports() {
                 <TableHeader><TableRow><TableHead>{tr("Składnik", "Ingredient")}</TableHead><TableHead className="text-right">{tr("Liczba receptur", "Recipe count")}</TableHead><TableHead className="text-right">{price}</TableHead><TableHead>{supplier}</TableHead></TableRow></TableHeader>
                 <TableBody>{report.used.map(({ ingredient, count }) => <TableRow key={ingredient.id}>
                   <TableCell>{ingredient.name}</TableCell><TableCell className={numeric}>{count}</TableCell>
-                  <TableCell className={numeric}>{number(Number(ingredient.costPerUnit))}</TableCell><TableCell>{ingredient.supplier || "—"}</TableCell>
+                  <TableCell className={numeric}>{number(Number(ingredient.costPerUnit))}{isPiece(ingredient) ? ` / ${tr("szt.", "pc")}` : ""}</TableCell><TableCell>{ingredient.supplier || "—"}</TableCell>
                 </TableRow>)}</TableBody>
               </Table>}
             </Panel>

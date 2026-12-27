@@ -3,7 +3,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { normalizeIngredientText as key } from "@shared/ingredient-similarity";
 import { photoSave, photoUnits, type PhotoRead } from "@shared/photo-recipe";
-import { convertIngredientToKg } from "@shared/recipeMetrics";
+import { ingredientCost, isPiece, priceUnit } from "@shared/recipeMetrics";
 import type { Ingredient } from "@shared/schema";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -69,13 +69,12 @@ export function PhotoReview({
       r.choice === "new" && catalog.some((i) => key(i.name) === key(r.name));
     const valid = !!item || (r.choice === "new" && !!key(r.name) && !duplicate);
     return {
-      estimatedPiece: r.unit === "pcs" && !item?.weightPerPieceG,
-      estimatedDensity:
-        (r.unit === "l" || r.unit === "ml") && !item?.densityGPerMl,
+      estimatedPiece: r.unit === "pcs" && !item?.weightPerPieceG && !isPiece(item),
+      estimatedDensity: false,
       duplicate,
       valid,
       cost,
-      total: cost * convertIngredientToKg(Number(amount), r.unit, item),
+      total: ingredientCost(Number(amount), r.unit, item ?? { costPerUnit: String(cost || 0) }),
       data: {
         ingredientId: item?.id ?? null,
         name: item?.name ?? r.name,
@@ -197,7 +196,7 @@ export function PhotoReview({
                 <option key={c.id} value={c.id}>
                   {c.name}
                   {c.supplier ? ` · ${c.supplier}` : ""} ·{" "}
-                  {Number(c.costPerUnit)} PLN/kg
+                  {Number(c.costPerUnit)} {priceUnit(c, pl)}
                 </option>
               ))}
             </select>

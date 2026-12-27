@@ -120,6 +120,7 @@ export function registerInvoices(app: Express, client: OpenAI) {
               id: ingredients.id,
               name: ingredients.name,
               cost: ingredients.costPerUnit,
+              unit: ingredients.unit,
             })
             .from(ingredients)
             .where(eq(ingredients.userId, userId))
@@ -136,6 +137,7 @@ export function registerInvoices(app: Express, client: OpenAI) {
                 !item ||
                 targets.has(row.id) ||
                 item.name !== row.name ||
+                (item.unit === "szt") !== (row.line.unit === "pcs") ||
                 Number(item.cost) !== row.oldPrice
               )
                 throw new Conflict();
@@ -147,7 +149,7 @@ export function registerInvoices(app: Express, client: OpenAI) {
               additions.push({
                 name: row.name,
                 userId,
-                unit: "g",
+                unit: row.line.unit === "pcs" ? "szt" : "g",
                 costPerUnit,
               });
             }

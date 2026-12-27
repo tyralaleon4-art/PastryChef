@@ -12,6 +12,7 @@ import { Plus, Sparkles, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import IngredientCategoryDialog from "./ingredient-category-dialog";
 import { useI18n } from "@/i18n";
+import { priceUnit } from "@shared/recipeMetrics";
 import type { InsertIngredient, IngredientCategory, IngredientWithStock } from "@shared/schema";
 import type { IngredientSuggestion } from "@shared/ingredient-similarity";
 
@@ -61,7 +62,10 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add",
   const { toast } = useToast();
   const { t,language } = useI18n();
   const queryClient = useQueryClient();
-  const unit = mode === "edit" && ingredient ? ingredient.unit : "kg";
+  const originalUnit = mode === "edit" && ingredient ? ingredient.unit : "kg";
+  const [perPiece, setPerPiece] = useState(originalUnit === "szt");
+  useEffect(() => { setPerPiece(originalUnit === "szt"); }, [open, originalUnit]);
+  const unit = perPiece ? "szt" : originalUnit === "szt" ? "kg" : originalUnit;
   const similarityInput = JSON.stringify({
     name: name.trim(), unit, supplier: supplier.trim(),
     ...(mode === "edit" && ingredient ? { excludeId: ingredient.id } : {}),
@@ -115,7 +119,7 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add",
       const data=await queryClient.fetchQuery({queryKey:["ingredient-info",name.trim().toLowerCase()],staleTime:300000,queryFn:async()=> (await apiRequest("POST", "/api/ai/ingredient-info", { name: name.trim() })).json()});
       requestAnimationFrame(()=>performance.measure("ingredient-info-to-form",{start}));
       
-      if (data.pricePerKg) {
+      if (data.pricePerKg && !perPiece) {
         setCostPerUnit(String(data.pricePerKg));
       }
       if (data.allergens && Array.isArray(data.allergens)) {
@@ -363,11 +367,23 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add",
               </div>
             </div>
             <div>
-              <Label htmlFor="costPerUnit">{t("ingredientForm.pricePerKg")}</Label>
+              <Label htmlFor="price-basis">{language === "pl" ? "Cena za" : "Price per"}</Label>
+              <select
+                id="price-basis"
+                className="mb-2 h-10 w-full rounded-md border border-input bg-background px-3 text-base"
+                value={perPiece ? "szt" : "kg"}
+                onChange={(e) => { setPerPiece(e.target.value === "szt"); setCostPerUnit(""); }}
+              >
+                <option value="kg">{language === "pl" ? "kg / litr" : "kg / litre"}</option>
+                <option value="szt">{language === "pl" ? "sztukę (np. jajko, opakowanie)" : "piece (egg, packaging)"}</option>
+              </select>
+              <Label htmlFor="costPerUnit">
+                {language === "pl" ? "Cena" : "Price"} ({priceUnit({ unit }, language === "pl")})
+              </Label>
               <Input
                 id="costPerUnit"
                 type="number"
-                step="0.01"
+                step="0.0001"
                 value={costPerUnit}
                 onChange={(e) => setCostPerUnit(e.target.value)}
                 placeholder={t("ingredients.pricePlaceholder")}
@@ -520,22 +536,7 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add",
           {/* Recipe Scaling Metadata (Optional) */}
           <div className="border-t pt-4">
              <Label className="text-sm font-medium mb-3 block">{t("ingredientForm.scalingParameters")}</Label>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                 <Label htmlFor="densityGPerMl">{t("ingredientForm.density")}</Label>
-                <Input
-                  id="densityGPerMl"
-                  type="number"
-                  step="0.001"
-                  value={densityGPerMl}
-                  onChange={(e) => setDensityGPerMl(e.target.value)}
-                   placeholder={t("ingredientForm.densityPlaceholder")}
-                  data-testid="input-density-g-per-ml"
-                />
-                <p className="text-xs text-muted-foreground mt-1">
-                   {t("ingredientForm.densityHelp")}
-                </p>
-              </div>
+            <div>
               <div>
                  <Label htmlFor="weightPerPieceG">{t("ingredientForm.pieceWeight")}</Label>
                 <Input
@@ -548,7 +549,7 @@ export default function AddIngredientDialog({ trigger, ingredient, mode = "add",
                   data-testid="input-weight-per-piece-g"
                 />
                 <p className="text-xs text-muted-foreground mt-1">
-                   {t("ingredientForm.pieceWeightHelp")}
+                   {language === "pl" ? "Jajka: wpisz ok. 55 g. Opakowania: zostaw puste, nie liczą się do masy. Płyny: 1 l = 1 kg." : "Eggs: about 55 g. Packaging: leave empty, it adds no mass. Liquids: 1 l = 1 kg."}
                 </p>
               </div>
             </div>

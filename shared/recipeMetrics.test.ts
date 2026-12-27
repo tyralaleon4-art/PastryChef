@@ -7,6 +7,8 @@ import {
   calculateRecipeMetrics,
   expandRecipeToBaseIngredients,
   hasRecipeCycle,
+  ingredientCost,
+  convertIngredientToGrams,
 } from "./recipeMetrics";
 import type { Ingredient, RecipeWithDetails } from "./schema";
 
@@ -258,4 +260,17 @@ test('pricing agrees with PDF for weight, pan, fractional and manual yields', ()
   assert.equal(batchPortions(12,2,'18'),18);
   assert.equal(batchPortions(12,2,''),24);
   assert.equal(batchPortions(null,2),undefined);
+});
+
+test("pieces are priced per piece, packaging has no mass, 1 l weighs 1 kg", () => {
+  const box = { unit: "szt", costPerUnit: "3.50", weightPerPieceG: null };
+  const egg = { unit: "szt", costPerUnit: "1.00", weightPerPieceG: "55" };
+  const cream = { unit: "kg", costPerUnit: "20", densityGPerMl: "0.9" };
+  assert.equal(ingredientCost(2, "pcs", box), 7);
+  assert.equal(convertIngredientToGrams(2, "pcs", box), 0);
+  assert.equal(ingredientCost(3, "pcs", egg), 3);
+  assert.equal(ingredientCost(110, "g", egg), 2);
+  assert.equal(convertIngredientToGrams(3, "pcs", egg), 165);
+  assert.equal(convertIngredientToGrams(1, "l", cream), 1000);
+  assert.equal(ingredientCost(500, "ml", cream), 10);
 });

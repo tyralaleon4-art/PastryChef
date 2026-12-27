@@ -119,7 +119,7 @@ export default function MobileNav() {
                   </Avatar>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium truncate text-sidebar-foreground">{user.displayName || user.username}</p>
-                    <p className="text-xs text-sidebar-foreground/60">{isAdmin ? t("role.admin") : t("role.employee")}</p>
+                    {(user?.isDemo || isAdmin) && <p className="text-xs text-sidebar-foreground/60">{user?.isDemo ? "Demo" : t("role.admin")}</p>}
                   </div>
                   <Settings size={14} className="text-sidebar-foreground/40 flex-shrink-0" />
                 </div>

@@ -1,5 +1,19 @@
 import type { Ingredient, RecipeWithDetails, RecipeSubrecipeWithChild } from "./schema";
 
+// Ingredients with unit "szt" are priced per piece; everything else per kg (1 l = 1 kg).
+export const isPiece = (ingredient?: { unit?: string | null } | null) => ingredient?.unit === "szt";
+
+export const priceUnit = (ingredient?: { unit?: string | null } | null, pl = true) =>
+  isPiece(ingredient) ? (pl ? "PLN/szt." : "PLN/pc") : "PLN/kg";
+
+export function ingredientCost(quantity: number, unit: string, ingredient?: Partial<Ingredient> | null): number {
+  const price = Number(ingredient?.costPerUnit || 0);
+  if (!isPiece(ingredient)) return price * convertIngredientToKg(quantity, unit, ingredient);
+  if (["pcs", "szt"].includes(unit.toLowerCase())) return price * Math.max(0, Number(quantity) || 0);
+  const each = Number(ingredient?.weightPerPieceG || 0);
+  return each > 0 ? (price * convertIngredientToGrams(quantity, unit, ingredient)) / each : 0;
+}
+
 export function convertIngredientToGrams(
   quantity: number,
   unit: string,
@@ -13,12 +27,13 @@ export function convertIngredientToGrams(
     case "kg":
       return qty * 1000;
     case "ml":
-      return qty * Number(ingredient?.densityGPerMl || 1);
+      return qty;
     case "l":
-      return qty * 1000 * Number(ingredient?.densityGPerMl || 1);
+      return qty * 1000;
     case "pcs":
     case "szt":
-      return qty * Number(ingredient?.weightPerPieceG || 100);
+      // Packaging has no weight, so it never inflates the batch mass.
+      return qty * Number(ingredient?.weightPerPieceG || (isPiece(ingredient) ? 0 : 100));
     default:
       return qty;
   }
@@ -97,7 +112,7 @@ export function calculateRecipeMetrics(
     hasItems = true;
     const weightKg = convertIngredientToKg(Number(ri.quantity), ri.unit, ri.ingredient);
     totalWeightGrams += weightKg * 1000;
-    totalCost += Number(ri.ingredient?.costPerUnit || 0) * weightKg;
+    totalCost += ingredientCost(Number(ri.quantity), ri.unit, ri.ingredient);
     if (Array.isArray(ri.ingredient?.allergens)) {
       ri.ingredient.allergens.forEach((a) => allergenSet.add(a));
     }

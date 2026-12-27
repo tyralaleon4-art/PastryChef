@@ -136,9 +136,9 @@ export default function Settings() {
                 <div>
                   <p className="text-xl font-semibold">{user?.displayName || user?.username}</p>
                   <p className="text-sm text-muted-foreground">@{user?.username}</p>
-                  <Badge variant={isAdmin ? "default" : "secondary"} className="mt-1">
-                    {isAdmin ? <><Shield size={12} className="mr-1" />{t("role.admin")}</> : <><ChefHat size={12} className="mr-1" />{t("role.employee")}</>}
-                  </Badge>
+                  {(user?.isDemo || isAdmin) && <Badge variant={isAdmin ? "default" : "secondary"} className="mt-1">
+                    {user?.isDemo ? "Demo" : <><Shield size={12} className="mr-1" />{t("role.admin")}</>}
+                  </Badge>}
                 </div>
               </div>
             </CardContent>

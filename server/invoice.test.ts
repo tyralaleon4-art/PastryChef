@@ -44,14 +44,16 @@ test("PLN: discounts applied once, quantity times pack size, no guesses", () => 
     calculateLine({ ...butter, net: "", gross: "" }, "gross").price,
     28.35,
   );
+  // Liquids are billed as 1 l = 1 kg; "pcs" gives a price per piece.
+  assert.equal(calculateLine({ ...butter, unit: "ml", size: "200" }, "net").price, 27);
+  assert.equal(calculateLine({ ...butter, unit: "pcs", quantity: "1", size: "30", net: "27", unitNet: "" }, "net").price, 0.9);
   for (const item of [
     { size: "0" },
     { quantity: "-1" },
     { net: "6" },
     { unitNet: "abc" },
     { vat: "" },
-    { unit: "ml" },
-    { unit: "pcs" },
+    { unit: "" },
     { gross: "26,99" },
     { discount: "105" },
   ] as const)

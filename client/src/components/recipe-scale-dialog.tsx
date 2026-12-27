@@ -20,6 +20,7 @@ import {
   calculatePanScaleFactor,
   calculateRecipeMetrics,
   convertIngredientToGrams,
+  ingredientCost,
   getRecipeBaseWeightGrams,
 } from "@shared/recipeMetrics";
 import PrintableRecipe, { PRINT_WIDTH_PX } from "./printable-recipe";
@@ -289,7 +290,7 @@ export default function RecipeScaleDialog({
         scaledQuantity: scaledQty,
         scaledUnit: ri.unit,
         weightGrams,
-        lineCost: ingredient?.costPerUnit ? parseFloat(ingredient.costPerUnit) * (weightGrams / 1000) : undefined,
+        lineCost: ingredient?.costPerUnit ? ingredientCost(scaledQty, ri.unit, ingredient) : undefined,
       };
     });
 
