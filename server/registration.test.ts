@@ -7,9 +7,13 @@ import session from 'express-session';
 import { sql } from 'drizzle-orm';
 import { db, pool } from './db';
 import { registerRoutes } from './routes';
+import { seller, termsVersion } from '@shared/legal';
 
 test('public signup, session, trial, duplicates and subsequent login', async t => {
   t.after(() => pool.end());
+  const filled = seller.address;
+  seller.address = '';
+  t.after(() => { seller.address = filled; });
   await db.transaction(async tx => {
     await tx.execute(sql`CREATE TEMP TABLE users (LIKE public.users INCLUDING ALL) ON COMMIT DROP`);
     await tx.execute(sql`CREATE TEMP TABLE ingredients (LIKE public.ingredients INCLUDING DEFAULTS) ON COMMIT DROP`);
@@ -60,17 +64,18 @@ test('public signup, session, trial, duplicates and subsequent login', async t =
       assert.equal((await call('auth/register',{...form,username:'Other',email:'TEST@example.org'})).status,409);
       const login=await call('auth/login',form);assert.equal(login.status,200);
       assert.ok((await (await call('auth/me',undefined,login.headers.get('set-cookie')!.split(';')[0])).json()).lastLoginAt);
-      for (const optional of [{username:'abc'},{username:'xyz',email:'  ',displayName:''}]) {
-        const response = await call('auth/register',{...optional,password:randomUUID().slice(0,6)});
-        assert.equal(response.status,201);
-        const account = await response.json();
-        const otherCookie = response.headers.get('set-cookie')!.split(';')[0];
-        assert.notEqual(account.id,user.id);
-        assert.equal((await (await call('auth/me',undefined,otherCookie)).json()).id,account.id);
-        assert.equal((await call('auth/me',undefined,cookie)).status,401);
-        assert.equal(account.email,null);
-        assert.equal(account.displayName,null);
+      for (const [username, email] of [['abc', undefined]]) {
+        assert.equal((await call('auth/register',{username,email,password:randomUUID()})).status,400);
       }
+      const address = seller.address;
+      seller.address = 'test';
+      const terms = { username:'terms', email:'terms@example.org', password:randomUUID() };
+      assert.equal((await call('auth/register',terms)).status,400);
+      assert.equal((await call('auth/register',{...terms,acceptedTerms:'0'})).status,400);
+      const accepted = await (await call('auth/register',{...terms,acceptedTerms:termsVersion})).json();
+      assert.equal(accepted.termsVersion,termsVersion);
+      assert.ok(accepted.termsAcceptedAt);
+      seller.address = address;
       await tx.execute(sql`UPDATE users SET username='OldAccount', role='admin' WHERE id=${user.id}`);
       const existing = await call('auth/login',{...form,username:'OldAccount'});
       assert.equal(existing.status,200);

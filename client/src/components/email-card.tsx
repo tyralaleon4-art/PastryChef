@@ -6,8 +6,9 @@ import { Card } from "./ui/card";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { PasswordInput } from "./password-input";
+import { ResendVerification } from "./resend-verification";
 
-export function EmailCard({ current }: { current: string | null }) {
+export function EmailCard({ current, confirmed }: { current: string | null; confirmed: boolean }) {
   const pl = useI18n().language === "pl";
   const { toast } = useToast();
   const client = useQueryClient();
@@ -37,7 +38,7 @@ export function EmailCard({ current }: { current: string | null }) {
       }
       setPassword("");
       await client.invalidateQueries({ queryKey: ["/api/auth/me"] });
-      toast({ title: pl ? "E-mail zapisany" : "Email saved" });
+      toast({ title: pl ? "E-mail zapisany" : "Email saved", description: pl ? "Potwierdź go linkiem ze skrzynki." : "Confirm it with the link we sent." });
     } catch {
       toast({ variant: "destructive", title: pl ? "Brak połączenia" : "No connection" });
     } finally {
@@ -46,7 +47,7 @@ export function EmailCard({ current }: { current: string | null }) {
   }
 
   return (
-    <Card className="p-4 sm:p-6">
+    <Card className="p-4 sm:p-6 space-y-3">
       <form onSubmit={save} className="space-y-3">
         <h2 className="font-semibold text-lg">{pl ? "E-mail konta" : "Account email"}</h2>
         <p className="text-sm text-muted-foreground">{pl ? "Na ten adres wyślemy link do hasła i przypomnienia o dostępie." : "We send password links and access reminders here."}</p>
@@ -58,6 +59,9 @@ export function EmailCard({ current }: { current: string | null }) {
         </label>
         <Button type="submit" className="min-h-11" disabled={busy}>{busy ? "…" : pl ? "Zapisz e-mail" : "Save email"}</Button>
       </form>
+      {current && (confirmed
+        ? <p className="text-sm text-[hsl(var(--success))]">{pl ? "Adres potwierdzony" : "Address confirmed"}</p>
+        : <><p className="text-sm">{pl ? "Adres czeka na potwierdzenie." : "Address not confirmed yet."}</p><ResendVerification /></>)}
     </Card>
   );
 }

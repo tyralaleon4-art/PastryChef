@@ -34,6 +34,15 @@ export async function ensureRuntimeSchema(): Promise<void> {
       CREATE TABLE IF NOT EXISTS access_history(id varchar PRIMARY KEY DEFAULT gen_random_uuid(),actor text NOT NULL,target text NOT NULL,prior jsonb,result jsonb,created_at timestamptz NOT NULL DEFAULT now());
       CREATE TABLE IF NOT EXISTS notices(id varchar PRIMARY KEY DEFAULT gen_random_uuid(),actor text NOT NULL,body text NOT NULL,expires_at timestamptz NOT NULL);
       ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "email" text;
+      -- Addresses saved before confirmation existed keep working (runs only once).
+      DO $$ BEGIN
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='users' AND column_name='verified_email') THEN
+          ALTER TABLE "users" ADD COLUMN "verified_email" text;
+          UPDATE "users" SET "verified_email" = lower(trim("email")) WHERE "email" IS NOT NULL;
+        END IF;
+      END $$;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_version text;
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_accepted_at timestamptz;
       ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "subscription_status" text NOT NULL DEFAULT 'active';
       ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "subscription_expires_at" timestamp;
       ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "billing_customer_id" text;

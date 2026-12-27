@@ -10,6 +10,8 @@ import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/
 import { useToast } from "@/hooks/use-toast";
 import { Check, Loader2 } from "lucide-react";
 import { useI18n } from "@/i18n";
+import { legalReady, termsVersion } from "@shared/legal";
+import { LegalLinks } from "@/components/legal-links";
 import { BRANDING } from "@/config/branding";
 
 export default function Login() {
@@ -25,6 +27,7 @@ export default function Login() {
 
   const pl = language === "pl";
   const [email, setEmail] = useState("");
+  const [accepted, setAccepted] = useState(false);
   const [error, setError] = useState("");
   const [loginForm, setLoginForm] = useState({ username: "", password: "" });
 
@@ -38,7 +41,7 @@ export default function Login() {
     setError("");
     setIsLoading(true);
     try {
-      if (signup) await register(loginForm.username, loginForm.password, email.trim(), displayName.trim());
+      if (signup) await register(loginForm.username, loginForm.password, email.trim(), displayName.trim(), accepted ? termsVersion : undefined);
       else await login(loginForm.username, loginForm.password);
       setLocation("/");
     } catch (err: any) {
@@ -88,6 +91,7 @@ export default function Login() {
               setLoginForm({ username: "", password: "" });
               setConfirmation("");
               setEmail("");
+              setAccepted(false);
               setDisplayName("");
               setLocation(value === "register" ? "/login?mode=register" : "/login");
             }}>
@@ -125,10 +129,10 @@ export default function Login() {
                       style={{ fontSize: '16px' }} onChange={e => setDisplayName(e.target.value)} />
                   </div>}
                   {signup && <div className="space-y-1.5">
-                    <Label htmlFor="register-email">E-mail <span className="font-normal text-muted-foreground">({t("login.optional")})</span></Label>
-                    <Input id="register-email" type="email" autoComplete="email" maxLength={254}
+                    <Label htmlFor="register-email">E-mail</Label>
+                    <Input id="register-email" type="email" autoComplete="email" maxLength={254} required
                       className="text-base" value={email} onChange={e => setEmail(e.target.value)} />
-                    <p className="text-xs text-muted-foreground">{pl ? "Bez e-maila nie odzyskasz hasła samodzielnie." : "Without an email you cannot reset your password yourself."}</p>
+                    <p className="text-xs text-muted-foreground">{pl ? "Wyślemy link potwierdzający. Dzięki niemu odzyskasz hasło." : "We will send a confirmation link. It lets you recover your password."}</p>
                   </div>}
                   <div className="space-y-1.5">
                     <Label htmlFor="login-password" className="text-foreground/80 font-medium">{t("login.password")}</Label>
@@ -154,6 +158,11 @@ export default function Login() {
                       {confirmed && <p className="flex items-center gap-1 text-[hsl(var(--success))]"><Check size={16} />{pl ? "Hasła są zgodne" : "Passwords match"}</p>}
                     </div>
                   </div>}
+                  {signup && legalReady() && <label className="flex items-start gap-3 text-sm py-1">
+                    <input type="checkbox" required className="mt-0.5 size-5 shrink-0 accent-[#2b1b17]" checked={accepted} onChange={e => setAccepted(e.target.checked)} />
+                    <span>{pl ? "Akceptuję " : "I accept the "}<a className="underline" target="_blank" href={`/regulamin?lang=${pl ? "pl" : "en"}`}>{pl ? "regulamin" : "terms of service"}</a>.{" "}
+                      {pl ? "Zasady przetwarzania danych opisuje " : "Data processing is described in the "}<a className="underline" target="_blank" href={`/prywatnosc?lang=${pl ? "pl" : "en"}`}>{pl ? "polityka prywatności" : "privacy policy"}</a>.</span>
+                  </label>}
                   {!signup && <p className="text-right"><a className="inline-block py-2 text-sm underline" href={`/reset-password?lang=${pl ? "pl" : "en"}`}>{pl ? "Nie pamiętam hasła" : "Forgot password?"}</a></p>}
                   {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                   <Button
@@ -180,6 +189,7 @@ export default function Login() {
               }}>
               {pl ? "Wypróbuj wersję Demo" : "Try the demo"}
             </Button>}
+          <LegalLinks pl={pl} className="mt-3" />
           </CardContent>
         </Card>
 

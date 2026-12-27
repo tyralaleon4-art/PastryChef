@@ -150,20 +150,19 @@ export class DatabaseStorage implements IStorage {
     return user || undefined;
   }
 
-  async registerTrial(username: string, email: string | null, passwordHash: string, displayName: string | null) {
+  async registerTrial(username: string, email: string, passwordHash: string, displayName: string | null, accepted: string | null = null) {
     return db.transaction(async tx => {
       // Serialize public signups so case variants cannot race each other.
       await tx.execute(sql`select pg_advisory_xact_lock(3784162)`);
       const [taken] = await tx.select({ id: users.id }).from(users)
         .where(sql`lower(trim(${users.username})) = ${username}`).limit(1);
       if (taken) return "USERNAME_TAKEN" as const;
-      if (email) {
-        const [duplicate] = await tx.select({ id: users.id }).from(users)
-          .where(sql`lower(trim(${users.email})) = ${email}`).limit(1);
-        if (duplicate) return "EMAIL_TAKEN" as const;
-      }
+      const [duplicate] = await tx.select({ id: users.id }).from(users)
+        .where(sql`lower(trim(${users.email})) = ${email}`).limit(1);
+      if (duplicate) return "EMAIL_TAKEN" as const;
       const [account] = await tx.insert(users).values({
         username, email, displayName, password: passwordHash, role: "user", subscriptionStatus: "trial",trialStartedAt:new Date(),
+        termsVersion: accepted, termsAcceptedAt: accepted ? new Date() : null,
         subscriptionExpiresAt: new Date(Date.now() + annualPlan.trialDays * 86400000),
       }).onConflictDoNothing().returning();
       if (!account) return "USERNAME_TAKEN" as const;

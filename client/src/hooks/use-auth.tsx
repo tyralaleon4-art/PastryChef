@@ -8,6 +8,7 @@ export interface User {
   id: string;
   username: string;
   email: string | null;
+  verifiedEmail?: string | null;
   subscriptionStatus: SubscriptionStatus;
   subscriptionExpiresAt: string | null;
   displayName: string | null;
@@ -26,7 +27,7 @@ interface AuthContextType {
   isLoading: boolean;
   isAdmin: boolean;
   login: (username: string, password: string) => Promise<void>;
-  register: (username: string, password: string, email?: string, displayName?: string) => Promise<void>;
+  register: (username: string, password: string, email?: string, displayName?: string, acceptedTerms?: string) => Promise<void>;
   startDemo: (language?: "pl" | "en") => Promise<void>;
   pendingLogout: "en" | "pl" | null;
   logout: () => Promise<void>;
@@ -98,9 +99,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   const registerMutation = useMutation({
-    mutationFn: async ({ username, password, email, displayName }: { username: string; password: string; email?: string; displayName?: string }) => {
+    mutationFn: async ({ username, password, email, displayName, acceptedTerms }: { username: string; password: string; email?: string; displayName?: string; acceptedTerms?: string }) => {
       await finishLogout();
-      const res = await apiRequest("POST", "/api/auth/register", { username, password, email, displayName });
+      const res = await apiRequest("POST", "/api/auth/register", { username, password, email, displayName, acceptedTerms });
       return res.json();
     },
     onSuccess: (data) => {
@@ -115,8 +116,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await loginMutation.mutateAsync({ username, password });
   };
 
-  const register = async (username: string, password: string, email?: string, displayName?: string) => {
-    await registerMutation.mutateAsync({ username, password, email, displayName });
+  const register = async (username: string, password: string, email?: string, displayName?: string, acceptedTerms?: string) => {
+    await registerMutation.mutateAsync({ username, password, email, displayName, acceptedTerms });
   };
 
   const startDemo = async (language: "pl" | "en" = "pl") => {

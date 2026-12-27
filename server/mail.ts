@@ -2,6 +2,7 @@ import { and, eq, isNotNull, inArray } from "drizzle-orm";
 import { db } from "./db";
 import { mailLog, users } from "@shared/schema";
 import { annualPlan, subscriptionInfo } from "@shared/subscription";
+import { emailConfirmed } from "@shared/email";
 
 export const appUrl = () =>
   (process.env.APP_URL || "https://pastrypro.pl").replace(/\/$/, "");
@@ -103,6 +104,20 @@ export const welcomeMail = (pl: boolean): Mail => ({
   button: { label: pl ? "Otwórz Pastry Pro" : "Open Pastry Pro", url: appUrl() },
 });
 
+// No user-supplied text, for the same reason as the welcome.
+export const verifyMail = (url: string, pl: boolean): Mail => ({
+  subject: pl ? "Potwierdź swój adres e-mail" : "Confirm your email address",
+  lines: [
+    pl
+      ? "Kliknij przycisk, aby potwierdzić adres w Pastry Pro. Dzięki temu odzyskasz hasło, gdy je zapomnisz."
+      : "Click the button to confirm your address in Pastry Pro. It lets you recover a forgotten password.",
+  ],
+  button: { label: pl ? "Potwierdź e-mail" : "Confirm email", url },
+  note: pl
+    ? "Link działa przez 48 godzin. Jeśli to nie Ty zakładałeś konto, zignoruj tę wiadomość."
+    : "The link works for 48 hours. If you did not create this account, ignore this message.",
+});
+
 export const passwordChangedMail = (pl: boolean): Mail => ({
   subject: pl ? "Hasło do Pastry Pro zostało zmienione" : "Your Pastry Pro password was changed",
   lines: [
@@ -161,6 +176,7 @@ export async function sendReminders(now = Date.now()) {
     ),
   );
   for (const user of accounts) {
+    if (!emailConfirmed(user)) continue;
     const due = reminderFor(user, now);
     if (!due) continue;
     const key = `reminder:${user.id}:${due.until.toISOString()}:${due.kind}`;

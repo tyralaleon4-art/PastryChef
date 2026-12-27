@@ -12,6 +12,10 @@ export const users = pgTable("users", {
   role: text("role").notNull().default("user"), // "user" | "admin"
   displayName: text("display_name"),
   email: text("email"),
+  // Holds the confirmed address, so any later email change is unconfirmed again.
+  verifiedEmail: text("verified_email"),
+  termsVersion: text("terms_version"),
+  termsAcceptedAt: timestamp("terms_accepted_at", { withTimezone: true }),
   subscriptionStatus: text("subscription_status", { enum: subscriptionStatuses }).notNull().default("active"),
   subscriptionExpiresAt: timestamp("subscription_expires_at"),
   accessKind:text('access_kind',{enum:['standard','paid','vip']}).notNull().default('standard'),

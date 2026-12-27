@@ -6,6 +6,7 @@ import { users, passwordResets } from "@shared/schema";
 import { reminderFor, renderMail, welcomeMail, sendReminders } from "./mail";
 import { requestReset, resetPassword } from "./password-reset";
 import { verifyPassword } from "./auth";
+import { verificationToken, verifyEmail } from "./email-verification";
 
 test("mail: reminders, one-time reset links and session revocation", async (t) => {
   t.after(() => pool.end());
@@ -27,7 +28,7 @@ test("mail: reminders, one-time reset links and session revocation", async (t) =
       await tx.execute(sql.raw(`create temp table ${table} (like public.${table} including all) on commit drop`));
     for (const k of ["select", "insert", "delete", "update"] as const) t.mock.method(db, k, tx[k].bind(tx));
     t.mock.method(db, "transaction", (fn: any) => tx.transaction(fn));
-    await tx.insert(users).values({ id: "a", username: "ala", password: "old", email: "a@example.test", subscriptionStatus: "trial", subscriptionExpiresAt: new Date(now + 2 * day) });
+    await tx.insert(users).values({ id: "a", username: "ala", password: "old", email: "a@example.test", verifiedEmail: "a@example.test", subscriptionStatus: "trial", subscriptionExpiresAt: new Date(now + 2 * day) });
     await tx.execute(sql`insert into session values ('one', '{"userId":"a"}', now()), ('two', '{"userId":"b"}', now())`);
 
     ok = false; await sendReminders(now); ok = true;
@@ -52,5 +53,17 @@ test("mail: reminders, one-time reset links and session revocation", async (t) =
     await requestReset("a@example.test", false);
     await tx.update(users).set({ email: "b@example.test" });
     assert.equal(await resetPassword(token(), "newpass3"), null, "email change kills link");
+
+    const before = sent.length;
+    await requestReset("b@example.test", true);
+    await sendReminders(now + day);
+    assert.equal(sent.length, before, "unconfirmed address gets no reset or reminder");
+    const link = verificationToken({ id: "a", email: "b@example.test" });
+    assert.equal(await verifyEmail(link.slice(0, -2) + "xx"), null);
+    assert.equal(await verifyEmail(link, Date.now() + 49 * 3600000), null);
+    assert.equal(await verifyEmail(verificationToken({ id: "a", email: "old@example.test" })), null);
+    assert.ok(await verifyEmail(link));
+    await requestReset("b@example.test", true);
+    assert.equal(sent.length, before + 1);
   });
 });

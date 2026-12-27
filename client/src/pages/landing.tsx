@@ -1,3 +1,4 @@
+import { LegalLinks } from "@/components/legal-links";
 import { Pricing } from "@/components/subscription";
 import { CakePreview } from "@/components/cake-preview";
 import { InstallAppDialog } from "@/components/install-app-dialog";
@@ -201,6 +202,6 @@ export default function Landing() {
         <InstallAppDialog placement="landing" />
       </section>
     </main>
-    <footer className="bg-[#2B1B17] py-7 text-[#F7F3EE] text-center text-sm">Pastry Pro — by Leon Tyrała</footer>
+    <footer className="bg-[#2B1B17] py-7 text-[#F7F3EE] text-center text-sm">Pastry Pro — by Leon Tyrała<LegalLinks pl={pl} /></footer>
   </div>;
 }

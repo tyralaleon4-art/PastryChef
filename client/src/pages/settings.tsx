@@ -1,4 +1,6 @@
 import { EmailCard } from "@/components/email-card";
+import { emailConfirmed } from "@shared/email";
+import { LegalLinks } from "@/components/legal-links";
 import {StudioCard} from "@/components/studio";
 import {AiUsage} from "@/components/ai-usage";
 import { MySubscription } from "@/components/subscription";
@@ -197,7 +199,8 @@ export default function Settings() {
             </CardContent>
           </Card>
 
-          {user&&!user.isDemo&&<EmailCard key={user.id} current={user.email}/>}
+          {user&&!user.isDemo&&<EmailCard key={user.id} current={user.email} confirmed={emailConfirmed(user)}/>}
+          <LegalLinks pl={language === "pl"} />
           {/* Password */}
           <Card>
             <CardHeader>

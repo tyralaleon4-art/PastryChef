@@ -1,4 +1,5 @@
 import {FirstSteps} from "@/components/first-steps";
+import { ConfirmEmailNotice } from "@/components/confirm-email-notice";
 import { useMemo, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
@@ -41,6 +42,7 @@ export default function Dashboard() {
         <Header title={t("dashboard.title")} subtitle={t("dashboard.subtitle")} />
 
         <div className="p-4 md:p-6 space-y-5">
+          <ConfirmEmailNotice />
           <FirstSteps recipes={recipes} createRecipe={() => newRecipe.current?.click()} />
           {/* Quick Actions Bar */}
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap [&_button]:h-auto [&_button]:min-h-11 [&_button]:w-full [&_button]:whitespace-normal sm:[&_button]:w-auto" data-testid="dashboard-quick-actions">

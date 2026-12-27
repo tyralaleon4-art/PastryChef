@@ -14,7 +14,7 @@ test('existing accounts, admin access, trial creation, expiry and renewal', asyn
   t.after(() => pool.end());
   await db.transaction(async tx => {
     await tx.execute(sql`CREATE TEMP TABLE users (id varchar primary key default gen_random_uuid(), username text,
-      password text, role text, display_name text, language text default 'pl', created_at timestamp) ON COMMIT DROP`);
+      password text, role text, display_name text, language text default 'pl', created_at timestamp, verified_email text, terms_version text, terms_accepted_at timestamptz) ON COMMIT DROP`);
     await tx.execute(sql`INSERT INTO users(id,role) VALUES ('admin','admin'),('legacy','user')`);
     const statements = readFileSync('server/ensure-schema.ts','utf8').match(/ALTER TABLE "users" ADD COLUMN IF NOT EXISTS [^;]+;/g)!;
     assert.equal(statements.length,8);

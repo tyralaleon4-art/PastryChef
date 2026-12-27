@@ -1,4 +1,6 @@
 import {registerPasswordReset} from "./password-reset";
+import { legalReady, termsVersion } from "@shared/legal";
+import { registerEmailVerification, sendVerification } from "./email-verification";
 import {sendMail,welcomeMail,passwordChangedMail} from "./mail";
 import {registerFirstSteps} from "./first-steps";
 import {registerStudio,studioFor} from "./studio";
@@ -61,6 +63,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   registerDemo(app);
   registerPasswordReset(app);
+  registerEmailVerification(app);
   registerSubscriptionContact(app);
   app.use("/api", (req, res, next) => {
     if (/^\/(auth|public)(\/|$)/i.test(req.path)) return next();
@@ -81,19 +84,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   const registration = z.object({
     username: z.string().trim().toLowerCase().min(3).max(64).regex(/^\S+$/),
-    email: z.string().trim().toLowerCase().max(254).nullish().transform(value => value || null)
-      .pipe(z.string().email().nullable()),
+    email: z.string().trim().toLowerCase().max(254).email(),
     displayName: z.string().trim().max(120).nullish().transform(value => value || null),
     password: z.string().min(6).refine(value => Buffer.byteLength(value) <= 72 && !!value.trim()),
+    acceptedTerms: z.string().optional(),
   });
   app.post("/api/auth/register", registrationLimit, async (req, res) => {
     if (req.session.userId) return res.status(403).json({ message: "Already signed in" });
     const input = registration.safeParse(req.body);
     if (!input.success) return res.status(400).json({ code: "INVALID_REGISTRATION" });
     try {
-      const { username, email, displayName, password } = input.data;
+      const { username, email, displayName, password, acceptedTerms } = input.data;
+      // The exact current version, so a stale page cannot accept wording it never showed.
+      if (legalReady() && acceptedTerms !== termsVersion) return res.status(400).json({ code: "TERMS_REQUIRED" });
       const result = username === "demo_pastry_pro" ? "USERNAME_TAKEN"
-        : await storage.registerTrial(username, email, await hashPassword(password), displayName);
+        : await storage.registerTrial(username, email, await hashPassword(password), displayName, legalReady() ? termsVersion : null);
       if (typeof result === "string") return res.status(409).json({
         code: result, message: result === "USERNAME_TAKEN" ? "Username already taken" : "Email already in use",
       });
@@ -108,7 +113,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const { password: _, billingCustomerId: _billing, ...safeUser } = user;
           res.status(201).json(safeUser);
           const pl = !req.get("accept-language")?.toLowerCase().startsWith("en");
-          if (user.email) void sendMail(user.email, welcomeMail(pl), pl, `welcome:${user.id}`);
+          void sendVerification(user, pl);
         });
       });
     } catch {
@@ -227,6 +232,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!updated) return res.status(404).json({ message: "User not found" });
       const { password: _, billingCustomerId: _billing, ...safeUser } = updated;
       res.json(safeUser);
+      if (updates.email && updated) void sendVerification(updated, updated.language !== "en");
       if (newPassword && updated.email) {
         const pl = updated.language !== "en";
         void sendMail(updated.email, passwordChangedMail(pl), pl);

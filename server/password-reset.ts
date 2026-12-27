@@ -4,6 +4,7 @@ import { z } from "zod";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { db } from "./db";
 import { passwordResets, users } from "@shared/schema";
+import { emailConfirmed } from "@shared/email";
 import { hashPassword } from "./auth";
 import { createRateLimiter } from "./rate-limit";
 import { appUrl, mailReady, passwordChangedMail, sendMail } from "./mail";
@@ -18,7 +19,7 @@ export async function requestReset(email: string, pl: boolean) {
   const accounts = await db.select().from(users)
     .where(sql`lower(trim(${users.email})) = ${email}`).limit(3);
   for (const user of accounts) {
-    if (user.role === "demo") continue;
+    if (user.role === "demo" || !emailConfirmed(user)) continue;
     const [recent] = await db.select().from(passwordResets).where(and(
       eq(passwordResets.userId, user.id),
       gt(passwordResets.expiresAt, new Date(Date.now() + lifetime - 2 * 60 * 1000)),
