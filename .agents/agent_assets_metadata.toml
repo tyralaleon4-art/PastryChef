@@ -70,3 +70,87 @@ mtime_ms = 1798389388900
 storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/0f420b90-edf5-45aa-859d-ca1975a4970b/5e3db0d3-e64f-4a60-b5ba-c21d977f5191"
 storage_version_token = "1798389396156830"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "ubTaUTkladsburfc0eHbf"
+uri = "file://generated-artifacts/Kadry.jpg"
+type = "image"
+title = "Twoje 20 zdjęć z numerami"
+description = "Przy dopasowywaniu receptur wystarczy podać numer zdjęcia, np. 2766."
+logical_id = "80fdfe5a-55cf-4848-bded-ae387dd53b15"
+content_hash = "sha256:9db6934fcbe989efee1228916b2ede9c26c5daa2c257a61008d799228a1b58cc"
+size = 519589
+mtime_ms = 1798391648948
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/80fdfe5a-55cf-4848-bded-ae387dd53b15/816d1c2b-c057-4e0c-a58f-88f6793fb0c0"
+storage_version_token = "1798391668067496"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "1P8_sM1SaBvzLInI_4mgE"
+uri = "file://generated-artifacts/Seria.jpg"
+type = "image"
+title = "Pastry Pro • pierwsze trzy projekty na Twoich zdjęciach"
+description = "Podgląd serii w stylu posta nr 5."
+logical_id = "fbc80ae9-4369-45be-91e2-096b8f518a2e"
+content_hash = "sha256:b0a4f734342bae34f471e1d49e00c0923545ad2b65244adfe06f26ef8c9c7c95"
+size = 166291
+mtime_ms = 1798391720844
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/fbc80ae9-4369-45be-91e2-096b8f518a2e/18e939e1-5a91-439f-891f-f70abde50a89"
+storage_version_token = "1798391729970302"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "f9TDQ0o1o4ZQltyY_PRDY"
+uri = "file://generated-artifacts/Trzy-posty.zip"
+type = "unspecified"
+title = "3 grafiki i opisy na Instagram"
+description = "Osobne pliki JPG 1080 × 1350 oraz teksty. Przykładowe wyliczenia."
+logical_id = "dcdb580b-5c63-4ff4-b840-f1034867daf3"
+content_hash = "sha256:fe65e0e068eeb52458dd6b00986608a502c1200e83b629d2e321d36947b71ec9"
+size = 952739
+mtime_ms = 1798391720896
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/dcdb580b-5c63-4ff4-b840-f1034867daf3/ba3d59e9-15e4-4e57-8b72-52a81cfaddde"
+storage_version_token = "1798391730565936"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "g0kZ179AEXTzudX5OCBAd"
+uri = "file://generated-artifacts/Kolekcja.jpg"
+type = "image"
+title = "Pastry Pro • 9 okładek z Twoimi zdjęciami"
+description = "Podgląd całej serii w kolejności 01–09."
+logical_id = "8c7a0621-73e9-4f56-a2b4-01faa0d85a23"
+content_hash = "sha256:5eddcd19ce2fbe81e8427aad74e86af52353e9dcaaf2d93765db354a14acab52"
+size = 447485
+mtime_ms = 1798391861824
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/8c7a0621-73e9-4f56-a2b4-01faa0d85a23/f2fb6f95-158d-4bbb-af62-5cfc024497d3"
+storage_version_token = "1798391878638982"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "hjMzUNxwjq2-Q9gXuPlSX"
+uri = "file://generated-artifacts/Przyklad.jpg"
+type = "image"
+title = "Karuzela 06 • Wystarczy na 20 sztuk?"
+description = "Podgląd trzech slajdów obok siebie."
+logical_id = "1041b7b3-1601-46ce-b8d7-e9c67ed766a5"
+content_hash = "sha256:e4928da6179823b97d8ecf89ccee55d713bc3cbce46293eacecd0c4853d4d911"
+size = 117416
+mtime_ms = 1798391872432
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/1041b7b3-1601-46ce-b8d7-e9c67ed766a5/ca088855-d424-436d-acab-80596d2c0efb"
+storage_version_token = "1798391879231339"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "GiYDYKherQSoLMg6-EeHn"
+uri = "file://generated-artifacts/Pastry-Pro-9-karuzel.zip"
+type = "unspecified"
+title = "Pobierz 9 karuzel i opisy"
+description = "27 grafik JPG 1080 × 1350, 9 opisów i instrukcja publikacji."
+logical_id = "60701b32-42a9-4b7c-9f93-381e8d67f7e8"
+content_hash = "sha256:27ae9fb4c917cd6acc2598714df30e6ca97b3114e8c76de4cebe4410a681fa35"
+size = 6844804
+mtime_ms = 1798391872156
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/60701b32-42a9-4b7c-9f93-381e8d67f7e8/20293c99-9008-41e4-b82d-c885e8a93a15"
+storage_version_token = "1798391879946212"
+content_type = "application/octet-stream"
