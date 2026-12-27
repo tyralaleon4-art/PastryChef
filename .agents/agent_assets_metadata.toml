@@ -266,3 +266,45 @@ mtime_ms = 1798395778086
 storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/2e506038-9cb7-4ed7-a07a-0257a85362fb/21eefadb-76ec-4f71-8e95-11b755ab84b0"
 storage_version_token = "1798395786945737"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "oWbh2MB7bJQl9OdnGoEK1"
+uri = "file://generated-artifacts/Leon-post.jpg"
+type = "image"
+title = "Nowa okładka i slajd 4"
+description = "Podgląd karuzeli z Twoim zdjęciem przy mikserze i książkami."
+logical_id = "22315549-e3df-43c0-bf81-36b9d96a2431"
+content_hash = "sha256:66c57d014521119163fa948ad8ac4fa62ff3e36f8a60caf7f615af292288add1"
+size = 147853
+mtime_ms = 1798396878390
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/22315549-e3df-43c0-bf81-36b9d96a2431/af409f8c-325a-4fb5-b3bf-db91e97d489c"
+storage_version_token = "1798396891386081"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "T0pu8Qqyg09QjKI5kBVig"
+uri = "file://generated-artifacts/Leon-relacje.jpg"
+type = "image"
+title = "Pięć relacji z pracowni"
+description = "Podgląd kolejności zdjęć. Ankiety i link dodasz w Instagramie."
+logical_id = "04945cf7-7dc0-4b99-9206-35981ba44754"
+content_hash = "sha256:b0fb78b13eff74dd4d213e5abb8a2edb62254a1c9b1d0062e05d2ee89311b63f"
+size = 124629
+mtime_ms = 1798396833858
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/04945cf7-7dc0-4b99-9206-35981ba44754/ace4d313-a16c-4ae1-b6eb-de011d5553aa"
+storage_version_token = "1798396891975269"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "9ohxp-r4bQ5fVtudsaBPQ"
+uri = "file://generated-artifacts/Premiera-Pastry-Pro-Leon.zip"
+type = "unspecified"
+title = "Pobierz premierę Pastry Pro z Twoimi zdjęciami"
+description = "7 slajdów, 5 relacji, 3 przycięte zdjęcia, opis posta i instrukcja."
+logical_id = "1c4aea95-56b8-4888-941a-3b6defa1d1d4"
+content_hash = "sha256:ae045cb53230f2f9c4b2804915511633fc5961785b8410daf49ff4c08e488f92"
+size = 5079231
+mtime_ms = 1798396878622
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/1c4aea95-56b8-4888-941a-3b6defa1d1d4/eb23352a-e700-4d39-87dd-7d2a391bc7cb"
+storage_version_token = "1798396892779537"
+content_type = "application/octet-stream"
