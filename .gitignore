@@ -7,3 +7,4 @@ vite.config.ts.*
 pastry-pro.zip
 backup.sql
 .config/attached_assets/
+/generated-artifacts/

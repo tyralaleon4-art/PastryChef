@@ -14,3 +14,59 @@ mtime_ms = 1798386379106
 storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/fcedc838-7f7f-4367-a766-0de4ac0954e4/d8b1e773-c5e8-4592-abb8-27fb25b6d378"
 storage_version_token = "1798386474128664"
 content_type = "text/html"
+
+[[outputs]]
+id = "KGAiL2ip8db5hzEqmVTpk"
+uri = "file://generated-artifacts/Podglad.jpg"
+type = "image"
+title = "Pastry Pro • 9 pierwszych postów"
+description = "Podgląd okładek w kolejności publikacji."
+logical_id = "a5f3aa53-aff3-44e5-acce-655226428406"
+content_hash = "sha256:b279663d3113f4d5453aae8b411e4956781ca4017f05c51327b10491ee11750a"
+size = 295381
+mtime_ms = 1798389379068
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/a5f3aa53-aff3-44e5-acce-655226428406/d4a3fab2-3537-431f-8cb1-cf728b4d9ee6"
+storage_version_token = "1798389394041015"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "ITQPZlfKEkIBzsNyN6dfW"
+uri = "file://generated-artifacts/Instagram/Logo/Profilowe.png"
+type = "image"
+title = "Logo profilowe Pastry Pro"
+description = "PNG 1080 × 1080 do ustawienia na Instagramie."
+logical_id = "550d8640-ae49-471f-b836-6f534e3c2984"
+content_hash = "sha256:2388bd3fcf5cb862092a7642a50e1f1f4abb67b7d74ba66ebc36c275453990df"
+size = 395979
+mtime_ms = 1798389183921
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/550d8640-ae49-471f-b836-6f534e3c2984/101d76e3-034f-43c8-86fd-5c3fbf665f3e"
+storage_version_token = "1798389394706833"
+content_type = "image/png"
+
+[[outputs]]
+id = "2aBy2Qh5HzoN5Lm0wyxLw"
+uri = "file://generated-artifacts/Instagram/Plan.html"
+type = "html"
+title = "Plan na 14 dni i opisy do skopiowania"
+description = "Oba konta, scenariusz rolki, podgląd karuzel i relacji."
+logical_id = "2302b5a8-72c1-4255-9b88-6a1274ebccb7"
+content_hash = "sha256:958673a4951d3b4e9bb4211c48a3b0ac44556d0cceeab257bdd13598d3970c02"
+size = 1324990
+mtime_ms = 1798389388522
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/2302b5a8-72c1-4255-9b88-6a1274ebccb7/8767c105-2c02-448a-bf4d-ae0cb2e4d2fe"
+storage_version_token = "1798389395393300"
+content_type = "text/html"
+
+[[outputs]]
+id = "TXQbWqb82aMCxDVvNfNCe"
+uri = "file://generated-artifacts/Pastry-Pro-Instagram.zip"
+type = "unspecified"
+title = "Pobierz cały pakiet na Instagram"
+description = "3 wersje logo, 15 grafik do 9 postów, 3 relacje, opisy i plan publikacji."
+logical_id = "0f420b90-edf5-45aa-859d-ca1975a4970b"
+content_hash = "sha256:073b8b30917c4ee0f4d4db5d5f163f68d8b299aa745550b78e0b91c4cac68128"
+size = 5391683
+mtime_ms = 1798389388900
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/0f420b90-edf5-45aa-859d-ca1975a4970b/5e3db0d3-e64f-4a60-b5ba-c21d977f5191"
+storage_version_token = "1798389396156830"
+content_type = "application/octet-stream"
