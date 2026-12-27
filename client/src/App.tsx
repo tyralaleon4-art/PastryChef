@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import BottomNav from "@/components/layout/bottom-nav";
 import { I18nProvider } from "@/i18n";
 
+const ResetPassword = lazy(() => import("@/pages/reset-password"));
 const PublicRecipe = lazy(() => import("@/pages/public-recipe"));
 const Dashboard = lazy(() => import("@/pages/dashboard"));
 const Recipes = lazy(() => import("@/pages/recipes"));
@@ -170,6 +171,9 @@ function App() {
     return <ErrorBoundary><Suspense fallback={<PageLoader />}>
       <PublicRecipe token={window.location.pathname.slice(7).replace(/\/$/, "")} />
     </Suspense></ErrorBoundary>;
+  }
+  if (window.location.pathname === "/reset-password") {
+    return <ErrorBoundary><Suspense fallback={<PageLoader />}><ResetPassword /></Suspense></ErrorBoundary>;
   }
   return (
     <ErrorBoundary>

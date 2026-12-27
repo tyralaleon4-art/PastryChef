@@ -1,3 +1,5 @@
+import {registerPasswordReset} from "./password-reset";
+import {sendMail,welcomeMail,passwordChangedMail} from "./mail";
 import {registerFirstSteps} from "./first-steps";
 import {registerStudio,studioFor} from "./studio";
 import {registerOwner,changeAccess} from "./owner";
@@ -58,6 +60,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     next();
   });
   registerDemo(app);
+  registerPasswordReset(app);
   registerSubscriptionContact(app);
   app.use("/api", (req, res, next) => {
     if (/^\/(auth|public)(\/|$)/i.test(req.path)) return next();
@@ -104,6 +107,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           if (saveError) return sessionError();
           const { password: _, billingCustomerId: _billing, ...safeUser } = user;
           res.status(201).json(safeUser);
+          const pl = !req.get("accept-language")?.toLowerCase().startsWith("en");
+          if (user.email) void sendMail(user.email, welcomeMail(pl), pl, `welcome:${user.id}`);
         });
       });
     } catch {
@@ -172,7 +177,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.put("/api/auth/profile", requireAuth, async (req, res) => {
     try {
       const userId = req.session.userId!;
-      const { displayName, language, currentPassword, newPassword } = req.body;
+      const { displayName, language, currentPassword, newPassword, email } = req.body;
 
       const user = await storage.getUser(userId);
       if (!user) return res.status(404).json({ message: "User not found" });
@@ -187,6 +192,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
           return res.status(400).json({ message: "Language must be 'pl' or 'en'" });
         }
         updates.language = language;
+      }
+
+      if (email !== undefined) {
+        const parsed = z.string().trim().toLowerCase().email().max(254).safeParse(email);
+        if (!parsed.success) return res.status(400).json({ code: "INVALID_EMAIL" });
+        const { verifyPassword } = await import("./auth");
+        if (user.role === "demo" || typeof currentPassword !== "string" || !(await verifyPassword(currentPassword, user.password))) {
+          return res.status(400).json({ code: "WRONG_PASSWORD" });
+        }
+        const others = await storage.getAllUsers();
+        if (others.some(other => other.id !== userId && other.email?.trim().toLowerCase() === parsed.data)) {
+          return res.status(409).json({ code: "EMAIL_TAKEN" });
+        }
+        updates.email = parsed.data;
       }
 
       if (newPassword) {
@@ -208,6 +227,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!updated) return res.status(404).json({ message: "User not found" });
       const { password: _, billingCustomerId: _billing, ...safeUser } = updated;
       res.json(safeUser);
+      if (newPassword && updated.email) {
+        const pl = updated.language !== "en";
+        void sendMail(updated.email, passwordChangedMail(pl), pl);
+      }
     } catch (error) {
       res.status(500).json({ message: "Failed to update profile" });
     }

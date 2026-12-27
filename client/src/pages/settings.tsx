@@ -1,3 +1,4 @@
+import { EmailCard } from "@/components/email-card";
 import {StudioCard} from "@/components/studio";
 import {AiUsage} from "@/components/ai-usage";
 import { MySubscription } from "@/components/subscription";
@@ -196,6 +197,7 @@ export default function Settings() {
             </CardContent>
           </Card>
 
+          {user&&!user.isDemo&&<EmailCard key={user.id} current={user.email}/>}
           {/* Password */}
           <Card>
             <CardHeader>

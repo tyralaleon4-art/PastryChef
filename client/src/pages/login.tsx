@@ -128,6 +128,7 @@ export default function Login() {
                     <Label htmlFor="register-email">E-mail <span className="font-normal text-muted-foreground">({t("login.optional")})</span></Label>
                     <Input id="register-email" type="email" autoComplete="email" maxLength={254}
                       className="text-base" value={email} onChange={e => setEmail(e.target.value)} />
+                    <p className="text-xs text-muted-foreground">{pl ? "Bez e-maila nie odzyskasz hasła samodzielnie." : "Without an email you cannot reset your password yourself."}</p>
                   </div>}
                   <div className="space-y-1.5">
                     <Label htmlFor="login-password" className="text-foreground/80 font-medium">{t("login.password")}</Label>
@@ -153,6 +154,7 @@ export default function Login() {
                       {confirmed && <p className="flex items-center gap-1 text-[hsl(var(--success))]"><Check size={16} />{pl ? "Hasła są zgodne" : "Passwords match"}</p>}
                     </div>
                   </div>}
+                  {!signup && <p className="text-right"><a className="inline-block py-2 text-sm underline" href={`/reset-password?lang=${pl ? "pl" : "en"}`}>{pl ? "Nie pamiętam hasła" : "Forgot password?"}</a></p>}
                   {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                   <Button
                     type="submit"

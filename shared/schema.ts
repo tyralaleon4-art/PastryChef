@@ -484,3 +484,12 @@ export const setupFlags=pgTable('setup_flags',{
  userId:varchar('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
  flag:text('flag').notNull(),
 },t=>[primaryKey({columns:[t.userId,t.flag]})]);
+
+export const passwordResets=pgTable('password_resets',{
+ tokenHash:text('token_hash').primaryKey(),
+ userId:varchar('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
+ fingerprint:text('fingerprint').notNull(),
+ expiresAt:timestamp('expires_at',{withTimezone:true}).notNull(),
+});
+// One row per automatic message already sent, so restarts never send it twice.
+export const mailLog=pgTable('mail_log',{key:text('key').primaryKey()});
