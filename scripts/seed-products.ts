@@ -1,8 +1,8 @@
 import { getUncachableStripeClient, safeFailure } from "../server/stripeClient";
-import { annualPlan } from "../shared/subscription";
-async function seed() {
+import { plans, type Plan } from "../shared/subscription";
+async function seed(interval: Plan) {
   const stripe = await getUncachableStripeClient();
-  const lookup = `pastry_pro_year_${annualPlan.price}_pln`;
+  const lookup = `pastry_pro_recurring_${interval}_${plans[interval]}_pln`;
   const existing = await stripe.prices.list({
     lookup_keys: [lookup],
     active: true,
@@ -10,9 +10,8 @@ async function seed() {
   if (existing.data.length) return;
   const product = await stripe.products.create(
     {
-      name: "Pastry Pro – 12 miesięcy",
-      description:
-        "Jednorazowo, bez automatycznego odnowienia • One-time payment",
+      name: interval === "year" ? "Pastry Pro – rok" : "Pastry Pro – miesiąc",
+      description: "Automatyczne odnowienie • Auto-renewal",
       metadata: { plan: lookup },
     },
     { idempotencyKey: lookup + "_product" },
@@ -21,13 +20,14 @@ async function seed() {
     {
       product: product.id,
       currency: "pln",
-      unit_amount: annualPlan.price * 100,
+      unit_amount: plans[interval] * 100,
+      recurring: { interval },
       lookup_key: lookup,
     },
     { idempotencyKey: lookup + "_price" },
   );
 }
-seed()
+Promise.all([seed("month"), seed("year")])
   .then(() => console.log("Stripe sandbox price ready"))
   .catch((e) => {
     console.error("Sandbox setup failed", safeFailure(e));

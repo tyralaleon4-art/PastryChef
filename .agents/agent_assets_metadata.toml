@@ -308,3 +308,17 @@ mtime_ms = 1798396878622
 storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/1c4aea95-56b8-4888-941a-3b6defa1d1d4/eb23352a-e700-4d39-87dd-7d2a391bc7cb"
 storage_version_token = "1798396892779537"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "D9ioMrWrWyvsFg5iPwoKO"
+uri = "file://generated-artifacts/Pastry-Pro-wiadomosci.html"
+type = "html"
+title = "Pastry Pro – podgląd 14 e-maili"
+description = "Wybierz plan 79 zł lub 690 zł i rozwiń wiadomości. Daty są przykładowe, a wysyłka jest wyłączona."
+logical_id = "e3d4069d-0541-46ba-a10f-1c050217efb3"
+content_hash = "sha256:f81b51c592c8602f7f0cc11c1e516172b2b5ed5731c8e80a73c8227c5027f580"
+size = 2788399
+mtime_ms = 1798405497168
+storage_uri = "gcs://replit-rams-assets-spock/rams/assets/repl:f6725a32-ee9d-4d6f-9378-9e72a1709d99/e3d4069d-0541-46ba-a10f-1c050217efb3/6abeac53-27a7-4979-a881-a4219e45de53"
+storage_version_token = "1798405512147196"
+content_type = "text/html"

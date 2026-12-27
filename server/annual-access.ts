@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { db } from "./db";
-import { annualPlan } from "@shared/subscription";
+// Historical one-off checkouts retain their original amount.
+const legacyAmount = 59900;
 import type Stripe from "stripe";
 
 export type Order = {
@@ -32,7 +33,7 @@ export function matchesPayment(
     s.status === "complete" &&
     s.payment_status === "paid" &&
     s.currency === "pln" &&
-    s.amount_total === annualPlan.price * 100 &&
+    s.amount_total === legacyAmount &&
     s.client_reference_id === order.id &&
     s.metadata?.price === order.price_id
   );

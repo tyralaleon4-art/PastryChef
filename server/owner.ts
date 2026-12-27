@@ -1,3 +1,4 @@
+import {sandboxOrigin} from "./stripeClient";
 import { type Express } from "express";
 import { and, desc, eq, gt, sql } from "drizzle-orm";
 import {
@@ -33,6 +34,11 @@ export async function changeAccess(
     if (!user || user.role === "demo") return;
     const before = accessSnapshot(user);
     if (!patch) {
+      if(sandboxOrigin() && (await tx.execute(sql`SELECT to_regclass('public.sandbox_agreements') AS present`)).rows[0]?.present){
+        const active=await tx.execute(sql`SELECT id FROM sandbox_agreements WHERE user_id=${target} AND closed_at IS NULL LIMIT 1`);
+        if(active.rows.length)throw Error("OPEN_BILLING");
+        await tx.execute(sql`DELETE FROM sandbox_agreements WHERE user_id=${target} AND closed_at IS NOT NULL`);
+      }
       await tx.delete(users).where(eq(users.id, target));
       await tx.insert(accessHistory).values({ actor, target, before });
       return user;

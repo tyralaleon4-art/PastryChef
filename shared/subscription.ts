@@ -29,11 +29,19 @@ export const annualPlan: {
   trialDays: number;
   contact: string;
 } = {
-  price: 599,
+  price: 690,
   vat: "pending",
   trialDays: 30,
   contact: "",
 };
+export const plans = { month: 79, year: annualPlan.price } as const;
+export type Plan = keyof typeof plans;
+export function rate(plan:Plan,pl:boolean) {
+  return `${plans[plan]} ${pl ? (plan==='year'?'zł co rok':'zł co miesiąc'):(plan==='year'?'PLN per year':'PLN per month')}`;
+}
+export function billingDate(seconds:number,pl:boolean) {
+  return new Intl.DateTimeFormat(pl?'pl-PL':'en-GB',{dateStyle:'long',timeStyle:'short',timeZone:'Europe/Warsaw'}).format(seconds*1000);
+}
 export function planPrice(pl: boolean, preview: boolean) {
   const { price, vat } = annualPlan;
   if (vat === "pending" && !preview)

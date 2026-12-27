@@ -6,9 +6,9 @@ description: Durable product and account-isolation decisions for the Pastry Pro 
 # Pastry Pro — product direction
 
 The app is being sold commercially to Polish patisserie / commercial-kitchen
-clients as **yearly per-user access**. Users can sign up for a 30-day trial without a card, or try an isolated read-only demo without registration.
+clients as **monthly or yearly per-user access**. Users can sign up for a 30-day trial without a card, or try an isolated read-only demo without registration.
 
-The owner selected a single payment of 599 zł for 12 months with automatic activation after confirmation, not a recurring charge.
+The owner selected renewing plans: “79 miesięcznie 690 rocznie”. Existing accounts and one-off purchases must not be enrolled without a separate opt-in.
 **Why:** the owner wants the application to activate access rather than waiting for manual approval, and has not confirmed VAT treatment.
 **How to apply:** do not assume a tax exemption or activate real sales without confirmation. Keep test payments separate from the Render service and its accounts.
 

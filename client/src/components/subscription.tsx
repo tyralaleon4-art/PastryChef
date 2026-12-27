@@ -1,9 +1,10 @@
-import {TestCheckout} from "./test-checkout";
+import { TestCheckout } from "./test-checkout";
 import { Link, useSearch } from "wouter";
 import { CalendarDays, Check, ArrowRight } from "lucide-react";
 import {
   annualPlan,
   planPrice,
+  rate,
   taxNote,
   subscriptionInfo,
 } from "@shared/subscription";
@@ -23,14 +24,29 @@ function Price({ pl, large = false }: { pl: boolean; large?: boolean }) {
             : "font-semibold"
         }
       >
-        {planPrice(pl, preview)}
+        {preview ? (
+          <>
+            {rate("month", pl)}
+            <span className="block my-3">{rate("year", pl)}</span>
+            <span className="block text-base font-medium text-[#edc4a5]">
+              {pl
+                ? "Plan roczny: 57,50 zł/mies. Oszczędzasz 258 zł."
+                : "Yearly: PLN 57.50/mo. Save PLN 258."}
+            </span>
+          </>
+        ) : (
+          planPrice(pl, preview)
+        )}
       </p>
       <p className="text-xs mt-1 opacity-80">{taxNote(pl, preview)}</p>
     </div>
   );
 }
 function terms(pl: boolean) {
-  if (preview) return pl ? "Jednorazowa opłata za 12 miesięcy. Bez automatycznego odnowienia." : "One payment for 12 months. No automatic renewal.";
+  if (preview)
+    return pl
+      ? "Po 30 dniach bez opłat sam wybierasz plan. Odnowienie tylko za Twoją zgodą."
+      : "Choose a plan after your free trial. Auto-renewal requires your consent.";
   return pl
     ? "Administrator przedłuża dostęp na Twoją prośbę. Bez automatycznych opłat."
     : "The administrator renews access on request. No automatic charges.";
@@ -62,7 +78,13 @@ export function Pricing({ pl, signup }: { pl: boolean; signup: string }) {
             {pl ? "Cennik • Pastry Pro" : "Pricing • Pastry Pro"}
           </p>
           <h2 className="text-2xl font-semibold tracking-tight">
-            {pl ? "Jeden pakiet na 12 miesięcy" : "One plan for 12 months"}
+            {preview
+              ? pl
+                ? "Dwa plany, pełny dostęp"
+                : "Two plans, full access"
+              : pl
+                ? "Dostęp do Pastry Pro"
+                : "Pastry Pro access"}
           </h2>
           <Price pl={pl} large />
           <p className="text-sm text-[#e5d6cc] leading-relaxed">{terms(pl)}</p>
@@ -217,9 +239,16 @@ export function MySubscription() {
       </div>
       {status !== "admin" && status !== "demo" && (
         <>
-          <Price pl={pl} />
-          <p className="text-sm text-muted-foreground">{terms(pl)}</p>
-          {preview && user.accessKind !== "vip" && status !== "canceled" && (until || blocked) && <TestCheckout pl={pl} />}
+          {!preview && (
+            <>
+              <Price pl={pl} />
+              <p className="text-sm text-muted-foreground">{terms(pl)}</p>
+            </>
+          )}
+          {preview &&
+            user.accessKind !== "vip" &&
+            status !== "canceled" &&
+            (until || blocked) && <TestCheckout pl={pl} />}
           <Contact pl={pl} />
         </>
       )}

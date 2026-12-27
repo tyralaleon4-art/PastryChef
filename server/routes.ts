@@ -322,6 +322,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!deleted) return res.status(404).json({ message: "User not found" });
       res.status(204).send();
     } catch (error) {
+      if(error instanceof Error && error.message==="OPEN_BILLING")return res.status(409).json({message:"Zakończ subskrypcję testową przed usunięciem konta. / End the sandbox subscription before deleting this account."});
       res.status(500).json({ message: "Failed to delete user" });
     }
   });

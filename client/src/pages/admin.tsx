@@ -1,3 +1,4 @@
+import { TestQuarter } from "@/components/quarter";
 import {History,OwnerStats,ClientFilters,LoginDates} from "@/components/owner";
 import {Announcement} from "@/components/announcement";
 import {matches,dateKey,endWarsaw,extendDate,type Filter,type Kind,zone} from "@shared/owner";
@@ -451,6 +452,7 @@ export default function Admin() {
         <div className="p-4 md:p-6 space-y-6">
           <SubscriptionInbox users={users} edit={u=>{setEditUser(u);setEditOpen(true)}} pl={language==="pl"}/>
           {isError?<p role="alert">{language==="pl"?"Nie udało się wczytać kont":"Could not load accounts"}</p>:!isLoading&&<OwnerStats users={users} select={f=>{setSearch('');select(f);document.getElementById('client-list')?.scrollIntoView()}}/>}
+          {import.meta.env.DEV && <TestQuarter pl={language==="pl"}/>}
           <Announcement editor/>
           <AdminAI users={users}/>
           <IngredientDuplicates />

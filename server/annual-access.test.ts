@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { sql } from "drizzle-orm";
 import { db, pool } from "./db";
 import { applyPayment, matchesPayment } from "./annual-access";
-import { annualPlan } from "@shared/subscription";
+
 
 const order = {
   id: "order",
@@ -24,7 +24,7 @@ const payment = {
   metadata: { price: "price" },
 } as const;
 test("Only the expected completed sandbox payment qualifies", () => {
-  assert.equal(annualPlan.price, 599);
+
   assert.equal(matchesPayment(order, payment), true);
   for (const change of [
     { id: "other" },

@@ -1,4 +1,5 @@
-import { and, eq, isNotNull, inArray } from "drizzle-orm";
+import { sandboxOrigin } from "./stripeClient";
+import { and, eq, isNotNull, inArray,sql } from "drizzle-orm";
 import { db } from "./db";
 import { mailLog, users } from "@shared/schema";
 import { annualPlan, subscriptionInfo } from "@shared/subscription";
@@ -175,7 +176,13 @@ export async function sendReminders(now = Date.now()) {
       inArray(users.subscriptionStatus, ["trial", "active", "expired"]),
     ),
   );
+  const skip = new Set<string>();
+  if(sandboxOrigin() && (await db.execute(sql`SELECT to_regclass('public.sandbox_agreements') AS present`)).rows[0]?.present){
+    const sandbox=await db.execute<{user_id:string}>(sql`SELECT DISTINCT user_id FROM sandbox_agreements`);
+    for(const r of sandbox.rows)skip.add(r.user_id);
+  }
   for (const user of accounts) {
+    if(skip.has(user.id))continue;
     if (!emailConfirmed(user)) continue;
     const due = reminderFor(user, now);
     if (!due) continue;

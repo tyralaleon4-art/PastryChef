@@ -1,8 +1,18 @@
+import { registerQuarter } from "./quarter";
 import type { Express } from "express";
 import type Stripe from "stripe";
 import { sql } from "drizzle-orm";
 import { db } from "./db";
-import { annualPlan } from "@shared/subscription";
+import { plans, type Plan } from "@shared/subscription";
+import {
+  setupAgreements,
+  checkRenewals,
+  syncAgreement,
+  recurringPrice,
+  type Agreement,
+} from "./recurring";
+import { billingMessage, events } from "./billing-messages";
+import { renderMail, type Mail } from "./mail";
 import { termsVersion } from "@shared/legal";
 import { createRateLimiter } from "./rate-limit";
 import { requireAuth, getCurrentUser } from "./auth";
@@ -15,16 +25,6 @@ import {
 } from "./stripeClient";
 
 let ready = false;
-async function priceId() {
-  const result = await db.execute<{
-    id: string;
-  }>(sql`SELECT p.id FROM stripe.prices p JOIN stripe.products item ON item.id=p.product
-    WHERE p.active AND item.active AND p.currency='pln' AND p.unit_amount=${annualPlan.price * 100}
-    AND p.lookup_key=${`pastry_pro_year_${annualPlan.price}_pln`} AND p.type='one_time' AND NOT p.livemode LIMIT 1`);
-  if (!result.rows.length) throw new Error("Missing sandbox price");
-  return result.rows[0].id;
-}
-
 // Process persisted notifications even when the buyer closes the checkout tab.
 async function reconcile() {
   const { rows } = await db.execute<
@@ -48,9 +48,13 @@ async function reconcile() {
   const stripe = await getUncachableStripeClient();
   for (const order of pending.rows) {
     try {
-      const session = await stripe.checkout.sessions.retrieve(order.session_id!);
+      const session = await stripe.checkout.sessions.retrieve(
+        order.session_id!,
+      );
       if (session.status === "expired") {
-        await db.execute(sql`UPDATE sandbox_access_orders SET closed_at=now() WHERE id=${order.id}`);
+        await db.execute(
+          sql`UPDATE sandbox_access_orders SET closed_at=now() WHERE id=${order.id}`,
+        );
       } else await applyPayment(db, order, session);
     } catch (e) {
       console.warn("Sandbox payment retry deferred", safeFailure(e));
@@ -64,12 +68,22 @@ export async function initCheckout() {
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(),user_id varchar NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       price_id text NOT NULL, session_id text UNIQUE, terms_version text NOT NULL,
       created_at timestamptz NOT NULL DEFAULT now(),granted_at timestamptz,closed_at timestamptz)`);
-    await db.execute(sql`ALTER TABLE sandbox_access_orders ADD COLUMN IF NOT EXISTS checked_at timestamptz`);
+    await db.execute(
+      sql`ALTER TABLE sandbox_access_orders ADD COLUMN IF NOT EXISTS checked_at timestamptz`,
+    );
     await db.execute(
       sql`CREATE UNIQUE INDEX IF NOT EXISTS one_open_sandbox_order ON sandbox_access_orders(user_id) WHERE granted_at IS NULL AND closed_at IS NULL`,
     );
     await syncStripe();
-    await priceId();
+    await setupAgreements();
+    await Promise.all([recurringPrice("month"), recurringPrice("year")]);
+    setInterval(
+      () =>
+        checkRenewals().catch((e) =>
+          console.warn("Billing poll failed", safeFailure(e)),
+        ),
+      30000,
+    ).unref();
     await reconcile();
     ready = true;
     console.log("Stripe sandbox ready");
@@ -87,6 +101,7 @@ export async function initCheckout() {
 export function registerCheckout(app: Express) {
   const origin = sandboxOrigin();
   if (!origin) return;
+  registerQuarter(app);
   const limit = createRateLimiter({
     windowMs: 60000,
     max: 25,
@@ -100,81 +115,135 @@ export function registerCheckout(app: Express) {
       return res.sendStatus(403);
     try {
       const user = await getCurrentUser(req);
+      if (!user || user.role !== "user") return res.sendStatus(403);
+      const { action, plan, terms, renew, immediate, first } = req.body ?? {};
+      const pl = user.language === "pl";
+      if (action === "examples")
+        return res.json({
+          messages: events.map((k) =>
+            renderMail(
+              billingMessage(
+                k,
+                plan === "year" ? "year" : "month",
+                Math.floor(Date.now() / 1000) + 86400 * 3,
+                pl,
+                origin,
+              ),
+              pl,
+            ),
+          ),
+        });
+      if (!["status", "start", "cancel", "discard"].includes(action))
+        return res.sendStatus(400);
       if (
-        !user ||
-        user.role !== "user" ||
-        user.accessKind === "vip" ||
-        user.subscriptionStatus === "canceled" ||
-        (!user.subscriptionExpiresAt && user.subscriptionStatus === "active")
+        action === "start" &&
+        (!(plan === "month" || plan === "year") ||
+          terms !== termsVersion ||
+          renew !== true ||
+          immediate !== true)
       )
-        return res.sendStatus(403);
-      const stripe = await getUncachableStripeClient();
-      const { orderId } = req.body ?? {};
-      if (orderId !== undefined) {
-        if (typeof orderId !== "string" || !/^[0-9a-f-]{36}$/.test(orderId))
-          return res.sendStatus(400);
-        const [order] = (
-          await db.execute<Order>(
-            sql`SELECT * FROM sandbox_access_orders WHERE id::text=${orderId} AND user_id=${user.id}`,
+        return res.sendStatus(400);
+      const result = await db.transaction(async (tx) => {
+        await tx.execute(
+          sql`SELECT pg_advisory_xact_lock(hashtext(${user.id}))`,
+        );
+        const [a] = (
+          await tx.execute<Agreement>(
+            sql`SELECT * FROM sandbox_agreements WHERE user_id=${user.id} AND closed_at IS NULL FOR UPDATE`,
           )
         ).rows;
-        if (!order?.session_id) return res.sendStatus(404);
-        if (order.granted_at) return res.json({ state: "paid" });
-        const session = await stripe.checkout.sessions.retrieve(
-          order.session_id,
-        );
-        if (await applyPayment(db, order, session))
-          return res.json({ state: "paid" });
-        return res.json({
-          state: session.status === "expired" ? "expired" : "pending",
-        });
-      }
-      if (req.body?.terms !== termsVersion) return res.sendStatus(400);
-      const price = await priceId();
-      const [order] = (
-        await db.execute<Order>(sql`INSERT INTO sandbox_access_orders(user_id,price_id,terms_version)
-        VALUES(${user.id},${price},${termsVersion}) ON CONFLICT(user_id) WHERE granted_at IS NULL AND closed_at IS NULL
-        DO UPDATE SET user_id=excluded.user_id RETURNING *`)
-      ).rows;
-      const back = `${origin}/settings?tab=subscription`;
-      const session = order.session_id
-        ? await stripe.checkout.sessions.retrieve(order.session_id)
-        : await stripe.checkout.sessions.create(
+        const until = user.subscriptionExpiresAt
+          ? Math.ceil(user.subscriptionExpiresAt.getTime() / 1000)
+          : 0;
+        const now = Math.floor(Date.now() / 1000);
+        const start = until > now ? until : 0;
+        const blocked =
+          user.accessKind === "vip" ||
+          user.subscriptionStatus === "canceled" ||
+          (!until && user.subscriptionStatus === "active");
+        const state = blocked
+          ? "blocked"
+          : start && start - now < 2100
+            ? "soon"
+            : start - now > 729 * 86400
+              ? "long"
+              : "idle";
+        let view: Record<string, unknown> = { state, first: start };
+        if (a) {
+          view = await syncAgreement(
+            tx,
+            a,
+            await getUncachableStripeClient(),
+            action,
+          );
+          if (view.state === "idle") view = { state, first: start };
+        } else if (action === "start") {
+          if (state !== "idle" || first !== start) return { state: "changed" };
+          const interval = plan as Plan;
+          const price = await recurringPrice(interval);
+          const [newOrder] = (
+            await tx.execute<Agreement>(
+              sql`INSERT INTO sandbox_agreements(user_id,price_id,plan,terms_version,first_at,language) VALUES(${user.id},${price},${interval},${termsVersion},${start},${user.language}) RETURNING *`,
+            )
+          ).rows;
+          const stripe = await getUncachableStripeClient();
+          const back = `${origin}/settings?tab=subscription`;
+          const session = await stripe.checkout.sessions.create(
             {
-              mode: "payment",
-              adaptive_pricing: { enabled: false },
-              client_reference_id: order.id,
+              mode: "subscription",
+              client_reference_id: newOrder.id,
               metadata: { price },
+              subscription_data: {
+                metadata: { order: newOrder.id },
+                // Stripe requires >= 48 h for a trial. For shorter remaining access,
+                // anchor the first full invoice at expiry and never bill a prorated stub.
+                ...(start
+                  ? start - now >= 49 * 3600
+                    ? { trial_end: start }
+                    : {
+                        billing_cycle_anchor: start,
+                        proration_behavior: "none" as const,
+                      }
+                  : {}),
+              },
               line_items: [{ price, quantity: 1 }],
               allowed_payment_method_types: ["card"],
-              locale: "auto",
-              success_url: `${back}&order=${order.id}`,
-              cancel_url: `${back}&canceled=1`,
+              locale: pl ? "pl" : "en",
+              adaptive_pricing: { enabled: false },
+              expires_at: now + 2000,
+              success_url: `${back}&billing=return`,
+              cancel_url: `${back}&billing=back`,
             },
-            { idempotencyKey: `pastry-${order.id}` },
+            { idempotencyKey: `pastry-${newOrder.id}` },
           );
-      if (
-        session.livemode ||
-        order.price_id !== price ||
-        session.amount_total !== annualPlan.price * 100 ||
-        session.currency !== "pln"
-      )
-        return res.sendStatus(409);
-      if (!order.session_id)
-        await db.execute(
-          sql`UPDATE sandbox_access_orders SET session_id=${session.id} WHERE id=${order.id} AND session_id IS NULL`,
+          if (
+            session.livemode ||
+            !session.url ||
+            session.currency !== "pln" ||
+            session.amount_total !== (start ? 0 : plans[interval] * 100)
+          )
+            throw Error("Unexpected checkout amount");
+          await tx.execute(
+            sql`UPDATE sandbox_agreements SET session_id=${session.id} WHERE id=${newOrder.id}`,
+          );
+          view = {
+            state: "open",
+            plan: interval,
+            first: start,
+            url: session.url,
+          };
+        }
+        const history = await tx.execute<{ mail: Mail }>(
+          sql`SELECT m.mail FROM sandbox_billing_mail m JOIN sandbox_agreements a ON a.id=m.agreement_id WHERE a.user_id=${user.id} ORDER BY m.created_at DESC LIMIT 12`,
         );
-      if (session.status === "expired") {
-        await db.execute(
-          sql`UPDATE sandbox_access_orders SET closed_at=now() WHERE id=${order.id}`,
-        );
-        return res.json({ state: "expired" });
-      }
-      if (session.status === "complete") return res.json({ order: order.id });
-      if (!session.url) return res.sendStatus(502);
-      res.json({ url: session.url });
+        return {
+          ...view,
+          messages: history.rows.map((r) => renderMail(r.mail, pl)),
+        };
+      });
+      res.json(result);
     } catch (e) {
-      console.warn("Sandbox payment failed", safeFailure(e));
+      console.warn("Sandbox checkout failed", safeFailure(e));
       res.sendStatus(502);
     }
   });
